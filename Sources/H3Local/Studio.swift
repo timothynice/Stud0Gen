@@ -4,6 +4,7 @@ import CryptoKit
 import H3Core
 
 @MainActor final class Studio: ObservableObject {
+    @Published var samplingProgress: RuntimeProgress.Sampling?
     @Published var items: [Generation] = []
     @Published var selected: UUID?
     @Published var prompt = "A red ceramic teapot slowly rotates on a pale oak table in daylight."
@@ -138,7 +139,7 @@ import H3Core
         let support = applicationSupport.appendingPathComponent("Stud0Gen")
         let previous = applicationSupport.appendingPathComponent("H3 Local")
         library = LibraryStore(root: libraryRoot ?? override.map { URL(fileURLWithPath: $0) } ?? support)
-        modelsRoot = preferences.string(forKey: "drawThingsModelsRoot") ?? "/Volumes/Fast HD/AIModels"
+        modelsRoot = ProcessInfo.processInfo.environment["STUD0GEN_MODELS_ROOT"] ?? preferences.string(forKey: "drawThingsModelsRoot") ?? "/Volumes/Fast HD/AIModels"
         modelRoot = preferences.string(forKey: "modelRoot") ?? (UserDefaults.standard.persistentDomain(forName: "com.timothynice.h3local")?["modelRoot"] as? String) ?? ""
         do { lease = try LibraryLease(root: library.root) } catch { libraryHealthy = false; self.error = error.localizedDescription }
         if libraryHealthy, libraryRoot == nil, override == nil, !FileManager.default.fileExists(atPath: library.index.path), FileManager.default.fileExists(atPath: previous.appendingPathComponent("generations.json").path) {
@@ -204,14 +205,18 @@ import H3Core
         if let data = text.data(using: .utf8) { try? logFile?.write(contentsOf: data) }
         pendingLog += text
         let parts = pendingLog.components(separatedBy: "\n"); pendingLog = parts.last ?? ""
-        for line in parts.dropLast() {
+        // Terminal progress can arrive without a newline or split across pipe reads.
+        for line in parts.dropLast() + (pendingLog.isEmpty ? [] : [pendingLog]) {
             var stage = RuntimeProgress.stage(line)
             if line.hasPrefix("DiT ") && line.contains("/") { stage = "Generating · " + line }
             if line.contains("Sampling") { stage = line.trimmingCharacters(in: .whitespacesAndNewlines) }
             else if line.contains("Processing") { stage = "Encoding and loading model · " + line.trimmingCharacters(in: .whitespacesAndNewlines) }
             else if line.contains("Finishing") { stage = "Saving generated media" }
             if line.hasPrefix("loading ") { stage = "Loading " + line.dropFirst(8) }
-            if let stage, let i = items.firstIndex(where: { $0.id == activeID }) { items[i].detail = stage }
+            if let stage, let i = items.firstIndex(where: { $0.id == activeID }) {
+                samplingProgress = RuntimeProgress.sampling(line)
+                items[i].detail = samplingProgress?.label ?? stage
+            }
         }
     }
     func start(requested: Generation? = nil) {
@@ -267,6 +272,7 @@ import H3Core
                 task = try DrawThingsRunner.makeProcess(job: job, models: modelFolder(model), output: URL(fileURLWithPath: job.output), resources: resources)
             }
             task.currentDirectoryURL = folder
+            samplingProgress = nil
             logs = ""; pendingLog = ""; wasCancelled = false; activeID = job.id; selected = job.id
             let logURL = folder.appendingPathComponent("runtime.log")
             FileManager.default.createFile(atPath: logURL.path, contents: nil); logFile = try FileHandle(forWritingTo: logURL)
@@ -303,6 +309,7 @@ import H3Core
         guard code == 0, let job = active, FileManager.default.fileExists(atPath: job.output) else {
             finish("Failed", "Runtime exited with code \(code). Open the log for details."); return
         }
+        samplingProgress = nil
         if job.model.backend == .drawThings {
             if job.mediaKind == .image {
                 guard let image = NSImage(contentsOfFile: job.output), let tiff = image.tiffRepresentation,
@@ -345,6 +352,7 @@ import H3Core
         timer?.invalidate(); timer = nil
         if let power { ProcessInfo.processInfo.endActivity(power) }; power = nil
         try? logFile?.close(); logFile = nil
+        samplingProgress = nil
         process = nil; busy = false; activeID = nil; persist()
     }
     func cancel() {

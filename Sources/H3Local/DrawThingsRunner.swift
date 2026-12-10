@@ -25,7 +25,9 @@ enum DrawThingsRunner {
             throw H3Error.invalid("Install the local engine with scripts/setup-draw-things.sh, then reopen Stud0Gen.")
         }
         let filename = job.model.filename
-        let directory = try prepareModels(models: models, jobFolder: output.deletingLastPathComponent(), importedSpecification: job.model.imported?.engineSpecification)
+        let snapshot = output.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("EngineMetadata")
+        let metadata = ProcessInfo.processInfo.environment["STUD0GEN_METADATA_ROOT"].map { URL(fileURLWithPath: $0) } ?? (FileManager.default.fileExists(atPath: snapshot.path) ? snapshot : nil)
+        let directory = try prepareModels(models: models, jobFolder: output.deletingLastPathComponent(), importedSpecification: job.model.imported?.engineSpecification, metadataRoot: metadata, requiredFiles: job.model.requiredFiles)
         let task = Process()
         task.executableURL = binary
         task.arguments = arguments(modelFile: filename, models: directory, output: output, prompt: job.prompt, negativePrompt: job.negativePrompt, width: job.width, height: job.height, seed: job.seed, steps: job.steps, guidance: job.guidance, frames: job.mediaKind == .video ? job.frames : nil, inputImage: job.inputImage)
@@ -39,20 +41,44 @@ enum DrawThingsRunner {
 
     /// A small per-job view allows the CLI to find custom/community definitions without changing
     /// Draw Things' settings or copying its large checkpoints. The directory is saved with the job.
-    static func prepareModels(models: URL, jobFolder: URL, importedSpecification: Data? = nil, metadataRoot: URL? = nil) throws -> URL {
+    static func prepareModels(models: URL, jobFolder: URL, importedSpecification: Data? = nil, metadataRoot: URL? = nil, requiredFiles: [String]? = nil) throws -> URL {
         let manager = FileManager.default
         let data = jobFolder.appendingPathComponent("engine-models/Data", isDirectory: true)
         let directory = data.appendingPathComponent("Documents/Models", isDirectory: true)
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
-        for file in try manager.contentsOfDirectory(at: models, includingPropertiesForKeys: nil) where file.lastPathComponent.contains(".ckpt") || file.lastPathComponent.hasSuffix(".safetensors") {
-            let link = directory.appendingPathComponent(file.lastPathComponent)
-            if !manager.fileExists(atPath: link.path) { try manager.createSymbolicLink(at: link, withDestinationURL: file) }
+        // Production jobs already know their complete recipe. Avoid enumerating the model
+        // drive: macOS privacy mediation can block directory listings on external volumes.
+        // Checkpoint sidecars remain adjacent and are linked when the engine uses them.
+        var names: [String]
+        if let requiredFiles {
+            names = requiredFiles
+            for name in requiredFiles where name.hasSuffix(".ckpt") {
+                let sidecar = name + "-tensordata"
+                if !names.contains(sidecar), manager.fileExists(atPath: models.appendingPathComponent(sidecar).path) {
+                    names.append(sidecar)
+                }
+            }
+        } else {
+            // Compatibility helper for callers without a catalog recipe.
+            names = try manager.contentsOfDirectory(atPath: models.path).filter { $0.contains(".ckpt") || $0.hasSuffix(".safetensors") }
+        }
+        for name in Set(names).sorted() {
+            guard !name.isEmpty, name == URL(fileURLWithPath: name).lastPathComponent, name != ".", name != ".." else {
+                throw H3Error.invalid("Model recipes must use local filenames.")
+            }
+            let file = models.appendingPathComponent(name)
+            let link = directory.appendingPathComponent(name)
+            if let existing = try? manager.destinationOfSymbolicLink(atPath: link.path) {
+                guard existing == file.path else { throw H3Error.invalid("The job model view contains an unexpected symbolic link.") }
+            } else {
+                try manager.createSymbolicLink(at: link, withDestinationURL: file)
+            }
         }
         let drawData = metadataRoot ?? manager.homeDirectoryForCurrentUser.appendingPathComponent("Library/Containers/com.liuliu.draw-things/Data")
         // Local custom specifications take precedence, including the installed FLUX.2 KV variant.
         var specifications: [[String: Any]] = []
         let sources = importedSpecification == nil ? [drawData.appendingPathComponent("Documents/Models/custom.json"), models.appendingPathComponent("custom.json")] : []
-        for source in sources {
+        for source in sources where manager.fileExists(atPath: source.path) {
             if let bytes = try? Data(contentsOf: source), let entries = try? JSONSerialization.jsonObject(with: bytes) as? [[String: Any]] {
                 for entry in entries {
                     if let file = entry["file"] as? String { specifications.removeAll { $0["file"] as? String == file } }
@@ -71,7 +97,7 @@ enum DrawThingsRunner {
         try manager.createDirectory(at: cache, withIntermediateDirectories: true)
         for name in (importedSpecification == nil ? ["models.json", "configs.json", "loras.json"] : []) {
             let source = drawData.appendingPathComponent("Library/Caches/net/\(name)")
-            if let bytes = try? Data(contentsOf: source) { try bytes.write(to: cache.appendingPathComponent(name), options: .atomic) }
+            if manager.fileExists(atPath: source.path), let bytes = try? Data(contentsOf: source) { try bytes.write(to: cache.appendingPathComponent(name), options: .atomic) }
         }
         if importedSpecification == nil, let bytes = try? Data(contentsOf: models.appendingPathComponent("custom_lora.json")) { try bytes.write(to: directory.appendingPathComponent("custom_lora.json"), options: .atomic) }
         return directory

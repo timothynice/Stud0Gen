@@ -23,6 +23,28 @@ final class StudioTests: XCTestCase {
         for _ in 0..<150 { if condition() { return }; try await Task.sleep(nanoseconds: 100_000_000) }
         XCTFail("Timed out waiting for process state")
     }
+    @MainActor func testRuntimeProgressHandlesTerminalUpdatesAndFragments() throws {
+        let (studio, root) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let job = Generation(prompt: "Progress test")
+        studio.items = [job]; studio.activeID = job.id
+        studio.append("Processing... [ ] 3  %\rSampling... 1 / 25 [ ] 1 %\r")
+        XCTAssertEqual(studio.samplingProgress?.fraction, 1.0 / 25)
+        studio.append("\u{001B}[2KSampling... 12 /")
+        studio.append(" 25 [ ] 43 %")
+        XCTAssertEqual(studio.samplingProgress?.fraction, 12.0 / 25)
+        XCTAssertEqual(studio.active?.detail, "Sampling · step 12 of 25 · 48%")
+        studio.append("\rFinishing... [█] 98 %\r")
+        XCTAssertNil(studio.samplingProgress)
+        XCTAssertEqual(studio.active?.detail, "Saving generated media")
+        studio.append("DiT 3/4 130.12 s\n")
+        XCTAssertEqual(studio.samplingProgress?.fraction, 0.75)
+        studio.append("vae decode\n")
+        XCTAssertNil(studio.samplingProgress)
+        XCTAssertEqual(studio.active?.detail, "Decoding video & audio")
+        studio.finish("Cancelled", "Test ended")
+        XCTAssertNil(studio.samplingProgress)
+    }
     @MainActor func testProcessFailureIsSavedAndCanRetry() async throws {
         let (studio, root) = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }

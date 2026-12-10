@@ -40,7 +40,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct ContentView: View {
     @EnvironmentObject var studio: Studio
     @AppStorage("libraryVisible") private var libraryVisible = true
-    @State var showLogs = false
+    @AppStorage("runtimeVisible") private var runtimeVisible = false
+    @State private var creativePanel: CreativePanel?
+    private enum CreativePanel: String, Identifiable { case explore, looks, kits; var id: String { rawValue } }
     @State var deleteCandidate: Generation?
     var body: some View {
         VStack(spacing: 0) {
@@ -49,10 +51,18 @@ struct ContentView: View {
                 Text("Stud0Gen").font(Studi0Theme.font(size: 21, weight: .semibold))
                 Text("STUDI0 / GENERATIVE WORKSPACE").font(.system(size: 10, weight: .medium, design: .monospaced)).foregroundStyle(.secondary).padding(.leading, 8)
                 Spacer()
-                Label(studio.busy ? "Generating locally" : "Local workspace", systemImage: studio.busy ? "circle.dotted" : "circle.fill")
-                    .font(Studi0Theme.font(size: 11)).foregroundStyle(accent)
-                Button { studio.credits = true } label: { Image(systemName: "info.circle") }.help("Credits and licenses")
-                Button { studio.setup = true } label: { Label("Model setup", systemImage: "externaldrive") }.accessibilityIdentifier("setupButton")
+                Menu {
+                    Button("Explore & compare") { creativePanel = .explore }
+                    Button("Project Looks") { creativePanel = .looks }
+                    Button("Asset Kits") { creativePanel = .kits }
+                } label: { Label("Create", systemImage: "square.stack.3d.up") }
+                Menu {
+                    Button("Model setup…", systemImage: "externaldrive") { studio.setup = true }
+                    Divider()
+                    Button("Info & credits…", systemImage: "info.circle") { studio.credits = true }
+                } label: { Image(systemName: "gearshape") }
+                .menuIndicator(.hidden).accessibilityLabel("Settings").help("Settings")
+                .accessibilityIdentifier("settingsMenu")
             }.buttonStyle(Studi0ButtonStyle()).padding(.horizontal, 24).padding(.top, 30).padding(.bottom, 19)
             Divider()
             HStack(spacing: 0) {
@@ -88,19 +98,7 @@ struct ContentView: View {
                             Button(job.mediaKind == .image ? "Export image…" : "Export video…", systemImage: "square.and.arrow.up") { studio.export(job) }.disabled(!["Completed", "Imported", "Preview failed"].contains(job.state))
                         }.font(Studi0Theme.font(size: 11))
                     }
-                    HStack {
-                        Button { showLogs.toggle() } label: { Label(showLogs ? "Hide runtime log" : "Runtime log", systemImage: "terminal") }
-                        Spacer()
-                        if let job = studio.current {
-                            Button("Open saved log") { NSWorkspace.shared.open(URL(fileURLWithPath: job.output).deletingLastPathComponent().appendingPathComponent("runtime.log")) }.disabled(job.state == "Imported")
-                        }
-                    }.font(Studi0Theme.font(size: 11)).foregroundStyle(.secondary).buttonStyle(Studi0ButtonStyle())
-                    if showLogs {
-                        ScrollView {
-                            Text(studio.logs.isEmpty ? "Runtime messages appear here during a generation. Past logs are saved alongside each video." : studio.logs)
-                                .font(.system(size: 10, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(12).background(OverlayScrollTreatment())
-                        }.frame(height: 145).background(.black.opacity(0.3)).clipShape(RoundedRectangle(cornerRadius: 10))
-                    }
+
                 }.padding(26).frame(maxWidth: .infinity)
                 Divider()
                 if libraryVisible {
@@ -111,13 +109,22 @@ struct ContentView: View {
                         .background(Studi0Theme.sidebar)
                 }
             }
+            runtimeDrawer
             Divider()
-            HStack {
-                Text("STUDI0 · IMAGINATION, LOCAL").foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                Text(studio.current?.state ?? "Ready").foregroundStyle(.secondary)
                 Spacer()
-                Text("No account · No generation credits · Runs on your Mac").foregroundStyle(.secondary)
-            }.font(Studi0Theme.font(size: 10)).padding(.horizontal, 24).padding(.vertical, 10)
+                Circle().fill(accent).frame(width: 6, height: 6).accessibilityHidden(true)
+                Text(studio.busy ? "Generating locally" : "Local workspace")
+            }.font(Studi0Theme.font(size: 10)).padding(.horizontal, 18).padding(.vertical, 8)
         }.background(Studi0Theme.background).font(Studi0Theme.font(size: 12)).tint(accent).buttonStyle(Studi0ButtonStyle())
+            .sheet(item: $creativePanel) { panel in
+                switch panel {
+                case .explore: ExplorePanel(studio: studio)
+                case .looks: ProjectLooksPanel(studio: studio)
+                case .kits: AssetKitsPanel(studio: studio)
+                }
+            }
             .sheet(isPresented: $studio.setup) { SetupView().environmentObject(studio) }
             .sheet(isPresented: $studio.credits) { CreditsView().environmentObject(studio) }
             .alert("Needs attention", isPresented: Binding(get: { studio.error != nil }, set: { if !$0 { studio.error = nil } })) { Button("OK") { studio.error = nil } } message: { Text(studio.error ?? "") }
@@ -125,13 +132,83 @@ struct ContentView: View {
                 Button("Move to Trash", role: .destructive) { if let job = deleteCandidate { studio.remove(job) }; deleteCandidate = nil }
             }
     }
+    var runtimeDrawer: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 10) {
+                Button { withAnimation(.easeInOut(duration: 0.18)) { runtimeVisible.toggle() } } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "terminal")
+                        Text("Runtime")
+                        Image(systemName: runtimeVisible ? "chevron.down" : "chevron.up").font(.system(size: 9, weight: .semibold))
+                        Spacer(minLength: 0)
+                    }.padding(.vertical, 8).padding(.leading, 18)
+                        .frame(maxWidth: .infinity).contentShape(Rectangle())
+                }.keyboardShortcut("r", modifiers: [.command, .shift])
+                    .accessibilityIdentifier("toggleRuntime")
+                    .accessibilityValue(runtimeVisible ? "Expanded" : "Collapsed")
+            }.font(Studi0Theme.font(size: 11))
+            if runtimeVisible {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 24) {
+                        HStack(spacing: 8) {
+                            Button {
+                                if let job = studio.current {
+                                    NSWorkspace.shared.open(URL(fileURLWithPath: job.output).deletingLastPathComponent().appendingPathComponent("runtime.log"))
+                                }
+                            } label: {
+                                Image(systemName: "square.and.arrow.down").font(.system(size: 11))
+                            }
+                            .disabled(!savedLogAvailable)
+                            .help("Open saved runtime log")
+                            .accessibilityLabel("Open saved runtime log")
+                            .accessibilityIdentifier("openSavedRuntimeLog")
+                            Label(studio.engineAvailable ? "Engine ready" : "Engine setup needed", systemImage: "cpu")
+                        }
+                        Text(studio.active?.model.name ?? studio.model.name).lineLimit(1)
+                        Spacer()
+                        Text(time(studio.active?.elapsed ?? studio.current?.elapsed ?? 0)).monospacedDigit()
+                    }.foregroundStyle(.secondary)
+                    Text(studio.active?.detail ?? "No generation running").lineLimit(2)
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(runtimeText).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Color.clear.frame(height: 1).id("runtimeLogEnd")
+                            }.padding(10).background(OverlayScrollTreatment())
+                        }.onAppear { proxy.scrollTo("runtimeLogEnd", anchor: .bottom) }
+                            .onChange(of: studio.logs) { _, _ in
+                                if studio.current?.id == studio.activeID { proxy.scrollTo("runtimeLogEnd", anchor: .bottom) }
+                            }
+                    }.background(.black.opacity(0.18)).clipShape(RoundedRectangle(cornerRadius: 6))
+                }.font(Studi0Theme.font(size: 11)).padding(.horizontal, 18).padding(.bottom, 14).frame(height: 160)
+            }
+        }.background(Studi0Theme.sidebar)
+    }
+    private var savedLogAvailable: Bool {
+        guard let job = studio.current, !job.output.isEmpty else { return false }
+        return FileManager.default.fileExists(atPath: URL(fileURLWithPath: job.output).deletingLastPathComponent().appendingPathComponent("runtime.log").path)
+    }
+    private var runtimeText: String {
+        if let job = studio.current, job.id != studio.activeID, savedLogAvailable,
+           let text = try? String(contentsOf: URL(fileURLWithPath: job.output).deletingLastPathComponent().appendingPathComponent("runtime.log"), encoding: .utf8) {
+            return String(text.suffix(80_000))
+        }
+        if studio.current?.id == studio.activeID || studio.current == nil { return studio.logs.isEmpty ? "No runtime messages yet." : studio.logs }
+        return "No saved runtime log for this generation."
+    }
     var libraryToggle: some View {
         Button { libraryVisible.toggle() } label: {
             VStack(spacing: 0) {
                 Image(systemName: libraryVisible ? "chevron.right" : "chevron.left")
                     .font(.system(size: 12, weight: .semibold))
                     .frame(width: 24, height: 24)
-                if !libraryVisible { Spacer(minLength: 0) }
+                if !libraryVisible {
+                    Text("Library").font(Studi0Theme.font(size: 10, weight: .medium))
+                        .fixedSize().rotationEffect(.degrees(-90)).frame(width: 24, height: 70)
+                    Spacer(minLength: 0)
+                }
             }
             .padding(.top, libraryVisible ? 0 : 12)
             .frame(maxWidth: .infinity, maxHeight: libraryVisible ? nil : .infinity)
@@ -146,41 +223,52 @@ struct ContentView: View {
     }
     var library: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("LIBRARY").font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary)
-                Spacer()
-                Text("\(studio.items.count)").font(.caption).foregroundStyle(.secondary)
-                libraryToggle.fixedSize()
-            }
-            Button { studio.selected = nil } label: { Label("New generation", systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4) }.accessibilityIdentifier("newGeneration")
-            Studi0Field(placeholder: "Search generations", text: $studio.search).font(Studi0Theme.font(size: 11))
-            GeometryReader { libraryGeometry in
-                ScrollView(.vertical) {
-                    LazyVStack(spacing: 10) {
-                        ForEach(studio.filtered) { job in
-                            Button { studio.selected = job.id } label: {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    if let image = NSImage(contentsOfFile: job.thumbnail) {
-                                        Image(nsImage: image).resizable().aspectRatio(contentMode: .fill).frame(width: max(0, libraryGeometry.size.width - 30), height: 140).clipped().clipShape(RoundedRectangle(cornerRadius: 6))
-                                    } else {
-                                        ZStack { Color.white.opacity(0.04); Image(systemName: job.state == "Failed" ? "exclamationmark.triangle" : "film.stack").foregroundStyle(.secondary) }.frame(height: 72).clipShape(RoundedRectangle(cornerRadius: 6))
-                                    }
-                                    Text(job.prompt).font(Studi0Theme.font(size: 11, weight: .medium)).lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                                    HStack { Text(job.state).foregroundStyle(job.state == "Completed" ? accent : .secondary); Spacer(); Text(job.created, style: .date).foregroundStyle(.secondary) }.font(Studi0Theme.font(size: 9))
-                                }.padding(9).background(studio.selected == job.id ? accent.opacity(0.1) : Color.white.opacity(0.02)).clipShape(RoundedRectangle(cornerRadius: 9))
-                                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(studio.selected == job.id ? accent.opacity(0.5) : .clear))
-                            }.buttonStyle(Studi0ButtonStyle()).contextMenu {
-                                Button("Reuse settings") { studio.reuse(job) }.disabled(job.mode == "Imported")
-                                Button("Move to Trash", role: .destructive) { deleteCandidate = job }.disabled(job.id == studio.activeID)
-                            }
-                        }
-                        if studio.items.isEmpty { Text("Your ideas will live here.\nEvery prompt and seed, saved.").font(Studi0Theme.font(size: 12)).foregroundStyle(.secondary).padding(.top, 30) }
-                    }.frame(width: libraryGeometry.size.width)
-                        .background(OverlayScrollTreatment())
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text("LIBRARY").font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(studio.items.count)").font(.caption).foregroundStyle(.secondary)
+                    libraryToggle.fixedSize()
                 }
+                HStack {
+                    Button("New", systemImage: "plus") { studio.selected = nil }
+                        .accessibilityIdentifier("newGeneration").help("New generation (⌘N)")
+                    Spacer()
+                    Button("Import", systemImage: "square.and.arrow.down") { studio.importVideos() }
+                        .accessibilityIdentifier("importMedia").help("Import images or videos (⌘O)")
+                }.padding(.vertical, 4)
+                Studi0Field(placeholder: "Search generations", text: $studio.search).font(Studi0Theme.font(size: 11))
+            }.padding(.horizontal, 16)
+            ScrollView(.vertical) {
+                LazyVStack(spacing: 10) {
+                    ForEach(studio.filtered) { job in
+                        Button { studio.selected = job.id } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                if let image = NSImage(contentsOfFile: job.thumbnail) {
+                                    Image(nsImage: image).resizable().scaledToFit()
+                                        .frame(maxWidth: .infinity)
+                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                } else {
+                                    ZStack { Color.white.opacity(0.04); Image(systemName: job.state == "Failed" ? "exclamationmark.triangle" : "film.stack").foregroundStyle(.secondary) }.frame(height: 72).clipShape(RoundedRectangle(cornerRadius: 6))
+                                }
+                                Text(job.prompt).font(Studi0Theme.font(size: 11, weight: .medium)).lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                                HStack { Text(job.state).foregroundStyle(job.state == "Completed" ? accent : .secondary); Spacer(); Text(job.created, style: .date).foregroundStyle(.secondary) }.font(Studi0Theme.font(size: 9))
+                            }.padding(9).background(studio.selected == job.id ? accent.opacity(0.1) : Color.white.opacity(0.02)).clipShape(RoundedRectangle(cornerRadius: 9))
+                                .overlay(RoundedRectangle(cornerRadius: 9).stroke(studio.selected == job.id ? accent.opacity(0.5) : .clear))
+                        }.buttonStyle(Studi0ButtonStyle()).contextMenu {
+                            Button("Reuse settings") { studio.reuse(job) }.disabled(job.mode == "Imported")
+                            Button("Move to Trash", role: .destructive) { deleteCandidate = job }.disabled(job.id == studio.activeID)
+                        }
+                    }
+                    if studio.items.isEmpty { Text("Your ideas will live here.\nEvery prompt and seed, saved.").font(Studi0Theme.font(size: 12)).foregroundStyle(.secondary).padding(.top, 30) }
+                }
+                .frame(maxWidth: .infinity)
+                // Reserve a stable gutter and center the overlay scroller in it.
+                // Button styling adds another 6 points to the card's right inset.
+                .padding(.leading, 16).padding(.trailing, 32).padding(.vertical, 2)
+                .background(OverlayScrollTreatment(trailingScrollerInset: 12))
             }
-            Button("Import media…", systemImage: "square.and.arrow.down") { studio.importVideos() }.font(Studi0Theme.font(size: 11)).buttonStyle(Studi0ButtonStyle())
-        }.padding(16)
+        }.padding(.vertical, 16)
     }
     var composer: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -191,8 +279,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 10) {
                 label("01", "Choose your model")
                 ModelDropdown()
-                ModelGuideView(model: studio.model)
-                Button("Manage models…", systemImage: "slider.horizontal.3") { studio.setup = true }
+                Text(studio.model.strengths).font(Studi0Theme.font(size: 11)).foregroundStyle(.secondary)
                 HStack(spacing: 6) {
                     Image(systemName: studio.model.mediaKind == .image ? "photo" : "film")
                     Text(studio.modelStatus(studio.model)).lineLimit(3)
@@ -217,10 +304,7 @@ struct ContentView: View {
             }
             VStack(alignment: .leading, spacing: 14) {
                 label("03", "Shape the result")
-                Picker("Canvas", selection: $studio.resolution) {
-                    ForEach(studio.model.canvasPresets, id: \.self) { Text($0).tag($0) }
-                    if !studio.model.canvasPresets.contains(studio.resolution) { Text("\(studio.resolution) · reused").tag(studio.resolution) }
-                }.help("Common canvases for this model. Larger outputs need more memory.")
+                CanvasDropdown(selection: $studio.resolution, presets: studio.model.canvasPresets)
                 if studio.model.isVideo {
                     Picker("Length", selection: $studio.frames) {
                         ForEach(studio.model.framePresets, id: \.self) { count in
@@ -257,12 +341,24 @@ struct ContentView: View {
                     HStack { Image(systemName: "sparkles"); Text(studio.model.mediaKind == .image ? "Generate image" : "Generate video").fontWeight(.semibold); Spacer(); Image(systemName: "arrow.up.right") }.padding(.vertical, 10).padding(.horizontal, 8).foregroundStyle(accent)
                 }.buttonStyle(Studi0ButtonStyle(prominent: true)).tint(primarySlate).disabled(studio.busy || studio.downloading || studio.checking).accessibilityIdentifier("generateButton")
                 if studio.busy {
-                    HStack { ProgressView().controlSize(.small); Text(studio.active?.detail ?? "Working…").font(Studi0Theme.font(size: 10)); Spacer() }
+                    generationProgress
+                    Text(studio.active?.detail ?? "Working…").font(Studi0Theme.font(size: 10))
                     Button("Cancel generation", role: .destructive) { studio.cancel() }.font(Studi0Theme.font(size: 11)).accessibilityIdentifier("cancelButton")
-                } else {
-                    Text("Runs on your Mac. Your ideas stay here.").font(Studi0Theme.font(size: 10)).foregroundStyle(.secondary)
                 }
             }
+    }
+    var generationProgress: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let progress = studio.samplingProgress {
+                ProgressView(value: progress.fraction).progressViewStyle(.linear)
+                    .accessibilityLabel("Sampling progress")
+                    .accessibilityValue(progress.label)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+            Text("Elapsed \(time(studio.active?.elapsed ?? 0).isEmpty ? "0m 0s" : time(studio.active?.elapsed ?? 0))")
+                .font(Studi0Theme.font(size: 10)).monospacedDigit().foregroundStyle(.secondary)
+        }
     }
     @ViewBuilder var preview: some View {
         if let job = studio.current, ["Completed", "Imported"].contains(job.state), FileManager.default.fileExists(atPath: job.preview) {
@@ -275,9 +371,9 @@ struct ContentView: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 14).fill(LinearGradient(colors: [Color(red: 0.18, green: 0.22, blue: 0.28), panelColor, .black.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing))
                 VStack(spacing: 16) {
-                    if studio.current?.id == studio.activeID && studio.busy { ProgressView().scaleEffect(1.2) } else { Image(systemName: "play.rectangle.on.rectangle").font(Studi0Theme.font(size: 50, weight: .ultraLight)).foregroundStyle(accent.opacity(0.7)) }
+                    if studio.current?.id == studio.activeID && studio.busy { generationProgress.frame(maxWidth: 320) } else { Image(systemName: "play.rectangle.on.rectangle").font(Studi0Theme.font(size: 50, weight: .ultraLight)).foregroundStyle(accent.opacity(0.7)) }
                     Text(studio.current?.detail ?? "Your next idea goes here.").font(Studi0Theme.font(size: 16, weight: .medium)).multilineTextAlignment(.center)
-                    Text(studio.current == nil ? "Write a prompt. Pick a canvas. Press play." : "Prompts and creations stay on this Mac.").font(Studi0Theme.font(size: 11)).foregroundStyle(.secondary)
+                    Text(studio.current?.id == studio.activeID && studio.busy ? "Loading → Sampling → Decoding → Saving" : (studio.current == nil ? "Write a prompt. Pick a canvas. Press play." : "Prompts and creations stay on this Mac.")).font(Studi0Theme.font(size: 11)).foregroundStyle(.secondary)
                 }.padding(32)
             }.overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.08)))
         }
@@ -330,9 +426,18 @@ struct OverlayTextEditor: NSViewRepresentable {
 }
 /// Keep overflow affordances over the edge instead of shrinking the content.
 struct OverlayScrollTreatment: NSViewRepresentable {
-    func makeNSView(context: Context) -> ScrollAnchor { ScrollAnchor() }
-    func updateNSView(_ view: ScrollAnchor, context: Context) { view.apply() }
+    var trailingScrollerInset: CGFloat = 0
+    func makeNSView(context: Context) -> ScrollAnchor {
+        let view = ScrollAnchor()
+        view.trailingScrollerInset = trailingScrollerInset
+        return view
+    }
+    func updateNSView(_ view: ScrollAnchor, context: Context) {
+        view.trailingScrollerInset = trailingScrollerInset
+        view.apply()
+    }
     final class ScrollAnchor: NSView {
+        var trailingScrollerInset: CGFloat = 0
         override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); apply() }
         func apply() {
             DispatchQueue.main.async { [weak self] in
@@ -342,6 +447,7 @@ struct OverlayScrollTreatment: NSViewRepresentable {
                         scroll.scrollerStyle = .overlay
                         scroll.autohidesScrollers = false
                         scroll.hasVerticalScroller = true
+                        scroll.scrollerInsets.right = self?.trailingScrollerInset ?? 0
                         return
                     }
                     ancestor = view.superview

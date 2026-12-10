@@ -41,7 +41,7 @@ else: print(json.dumps({'models':['flux2-klein']}))
             responses = [json.loads(line) for line in result.stdout.splitlines()]
             self.assertEqual(len(responses), 7)  # no response to notifications
             self.assertEqual(responses[0]["result"]["protocolVersion"], "2025-03-26")
-            self.assertEqual({tool["name"] for tool in responses[1]["result"]["tools"]}, {"models", "doctor", "generate", "status", "wait", "cancel"})
+            self.assertEqual({tool["name"] for tool in responses[1]["result"]["tools"]}, {"models", "doctor", "generate", "asset_kit", "status", "wait", "cancel"})
             queued = json.loads(responses[2]["result"]["content"][0]["text"])
             self.assertEqual(queued["prompt"], requests[3]["params"]["arguments"]["prompt"])
             timed = json.loads(responses[3]["result"]["content"][0]["text"])
@@ -55,8 +55,53 @@ else: print(json.dumps({'models':['flux2-klein']}))
             self.assertEqual(failed["state"], "Failed")
             self.assertEqual(result.stderr, "")
 
+    def test_asset_kits_preserve_named_ids_and_stop_after_partial_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            cli = Path(folder) / "stud0gen"
+            log = Path(folder) / "requests.jsonl"
+            cli.write_text('''#!/usr/bin/env python3
+import json,sys,os
+args=sys.argv[1:]
+if args[0]=='models':
+ print(json.dumps([{'id':'sdxl','mediaKind':'image'},{'id':'video','mediaKind':'video'}]))
+else:
+ request=json.load(sys.stdin)
+ with open(os.environ['KIT_LOG'],'a') as f: f.write(json.dumps(request)+'\\n')
+ if 'FAIL' in request['prompt'] and request['width']==576:
+  print(json.dumps({'error':'Rejected second asset'}));sys.exit(1)
+ print(json.dumps({'id':request['id'],'state':'Queued'}))
+''')
+            cli.chmod(0o700)
+            arguments = [
+                {"template": "website", "brief": "Glass; $(literal)", "modelID": "sdxl", "seed": 4294967295},
+                {"template": "website", "brief": "FAIL", "modelID": "sdxl"},
+                {"template": "game", "brief": "A forest", "modelID": "video"},
+            ]
+            messages = [{"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": "asset_kit", "arguments": args}} for i, args in enumerate(arguments)]
+            result = subprocess.run([sys.executable, str(ROOT / "scripts/stud0gen-mcp.py")], input="\n".join(json.dumps(x) for x in messages)+"\n", text=True, capture_output=True, env={**os.environ, "STUD0GEN_CLI": str(cli), "STUD0GEN_LIBRARY": "", "KIT_LOG": str(log)}, check=True)
+            responses = [json.loads(line)["result"] for line in result.stdout.splitlines()]
+            self.assertFalse(responses[0]["isError"])
+            assets = json.loads(responses[0]["content"][0]["text"])["assets"]
+            self.assertEqual([a["name"] for a in assets], ["hero-desktop", "hero-mobile", "supporting-art"])
+            self.assertEqual([a["request"]["seed"] for a in assets], [4294967295, 0, 1])
+            self.assertEqual(len({a["id"] for a in assets}), 3)
+            for asset in assets:
+                self.assertTrue(asset["submitted"])
+                self.assertEqual(asset["receipt"]["id"], asset["id"])
+                self.assertIn("$(literal)", asset["request"]["prompt"])
+            self.assertTrue(responses[1]["isError"])
+            partial = json.loads(responses[1]["content"][0]["text"])["assets"]
+            self.assertEqual([a["submitted"] for a in partial], [True, False, False])
+            self.assertIn("Rejected second asset", str(partial[1]["receipt"]))
+            self.assertTrue(responses[2]["isError"])
+            self.assertIn("image modelID", responses[2]["content"][0]["text"])
+            self.assertEqual(len(log.read_text().splitlines()), 5)
+            self.assertEqual(result.stderr, "")
+
     def test_strict_arguments_and_invalid_tool_name_do_not_crash_server(self):
         bad_calls = [
+            ("asset_kit", {"template": "invalid", "brief": "Brief", "modelID": "sdxl"}, "template must be one of"),
+            ("asset_kit", {"template": "website", "brief": "Brief", "modelID": "sdxl", "seed": True}, "seed must be an integer"),
             ("models", {"unexpected": True}, "Unknown field"),
             ("wait", {"id": "job", "timeout": "60"}, "timeout must be an integer"),
             ("generate", {"modelID": "flux2-klein", "prompt": "A sphere", "seed": True}, "seed must be an integer"),

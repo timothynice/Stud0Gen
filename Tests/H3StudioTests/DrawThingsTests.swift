@@ -48,6 +48,21 @@ final class DrawThingsTests: XCTestCase {
         XCTAssertNoThrow(try DrawThingsRunner.prepareModels(models: models, jobFolder: root.appendingPathComponent("job"), metadataRoot: root.appendingPathComponent("testEngineMetadata")))
     }
 
+    func testRecipeViewLinksOnlyRequiredWeightsAndTensorCompanions() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("RecipeRunnerTests-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let models = root.appendingPathComponent("models")
+        try FileManager.default.createDirectory(at: models, withIntermediateDirectories: true)
+        for name in ["chosen.ckpt", "chosen.ckpt-tensordata", "encoder.ckpt", "unrelated.ckpt"] {
+            try Data(name.utf8).write(to: models.appendingPathComponent(name))
+        }
+        let destination = try DrawThingsRunner.prepareModels(models: models, jobFolder: root.appendingPathComponent("job"), importedSpecification: Data("[]".utf8), requiredFiles: ["chosen.ckpt", "encoder.ckpt"])
+        XCTAssertEqual(try Data(contentsOf: destination.appendingPathComponent("chosen.ckpt-tensordata")), Data("chosen.ckpt-tensordata".utf8))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: destination.appendingPathComponent("encoder.ckpt").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destination.appendingPathComponent("unrelated.ckpt").path))
+        XCTAssertNoThrow(try DrawThingsRunner.prepareModels(models: models, jobFolder: root.appendingPathComponent("job"), importedSpecification: Data("[]".utf8), requiredFiles: ["chosen.ckpt", "encoder.ckpt"]))
+    }
+
     func testImportedModelUsesSavedSpecificationWithoutExternalMetadata() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ImportedRunnerTests-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }

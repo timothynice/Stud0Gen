@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>NSLocalNetworkUsageDescription</key><string>Studi0Gen finds and securely pairs with Reach on your Mac to use your local image and video models.</string>
+<key>NSBonjourServices</key><array><string>_reach._tcp</string></array>
+<key>NSPhotoLibraryAddUsageDescription</key><string>Save images and videos you choose to your photo library.</string>
+<key>UILaunchScreen</key><dict><key>UIColorName</key><string>LaunchBackground</string></dict>
+<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+<key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+<key>UIAppFonts</key><array><string>Poppins-Regular.ttf</string><string>Poppins-Medium.ttf</string><string>Poppins-SemiBold.ttf</string><string>Poppins-Bold.ttf</string></array>
+<key>ITSAppUsesNonExemptEncryption</key><false/>
+</dict></plist>

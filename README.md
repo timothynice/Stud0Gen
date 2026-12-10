@@ -100,3 +100,17 @@ To rebuild H3 itself, use `scripts/build-runtime.sh` with the pinned upstream
 source and patches in `patches/`. FFmpeg source/build instructions are retained
 in the bundle. The original H3 runtime comparison and measured limitations are
 recorded in [VALIDATION.md](VALIDATION.md).
+
+## Creative workspace (2.2)
+
+Open **Create** for Explore & compare, Project Looks, and Asset Kits. Explore queues
+2/4 drafts and preserves comparison sessions; Project Looks saves style guidance,
+palettes and copied references; kits expand a website/app/game brief into three
+coordinated images with portable manifest export. See
+[the short feature tour](docs/creative-workspace/index.html) for testing steps.
+
+A private library `EngineMetadata` folder can retain a known working local
+Draw Things metadata snapshot, avoiding repeated reads from another app's protected
+container. It contains JSON metadata only, never checkpoint weights. Isolated
+validation can set `STUD0GEN_MODELS_ROOT` and `STUD0GEN_METADATA_ROOT`; ordinary
+launches retain the user's configured model folder.

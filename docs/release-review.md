@@ -151,3 +151,20 @@ were healthy. Recoverable app, library and preferences backup:
 Task-owned review app/library/preferences were removed after graceful shutdown.
 The existing Vercel project's Git link was verified absent before pushing main;
 no public deployment was performed.
+
+
+## Workspace UI refinement — 2.2.0 build 7
+
+December 3, 2026. Canvas choices now show proportion thumbnails and ratios.
+Model selection previews Best for, Tradeoffs and Limitations before explicit
+confirmation. Added a labeled bottom Runtime drawer and collapsed Library rail,
+log controls inside Runtime, gear Settings menu and a compact status footer.
+
+Validation: all 45 Swift tests and 3 MCP tests passed; diff whitespace passed.
+Signed isolated native review verified canvas thumbnails, model preview without
+selection, explicit model confirmation, drawer labels, runtime log toggle and
+Settings menu. Release nested signatures passed. Ordinary installed launch
+restored the original Application Support library and all 3 history items.
+No inference/control behavior changed in this UI refinement; no new generation
+was run for it. Recoverable backup: `output/pre-ui-refinement-20261203-195513`.
+Installed at `/Applications/Stud0Gen.app`; no public deployment performed.

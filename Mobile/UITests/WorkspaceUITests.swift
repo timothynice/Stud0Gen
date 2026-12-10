@@ -1,0 +1,113 @@
+import XCTest
+
+final class WorkspaceUITests: XCTestCase {
+    override func setUpWithError() throws { continueAfterFailure = false }
+    @MainActor func testOfflineNavigationAndDraftPersistence() throws {
+        let app = XCUIApplication(); app.launch()
+        XCTAssertTrue(app.buttons["connection-button"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Library"].tap()
+        XCTAssertTrue(app.staticTexts["Your creations"].exists)
+        capture(app, "library-empty")
+        app.tabBars.buttons["Queue"].tap()
+        XCTAssertTrue(app.staticTexts["On your Mac"].exists)
+        capture(app, "queue-empty")
+        app.tabBars.buttons["Studio"].tap()
+        let prompt = app.textViews["prompt-editor"]
+        prompt.tap(); prompt.typeText("A quiet glass sculpture in amber light")
+        XCTAssertFalse(app.buttons["Connect your Mac"].exists)
+        XCTAssertFalse(app.staticTexts["Your models. Your Mac. Your imagination."].exists)
+        capture(app, "keyboard-footer-hidden")
+        app.toolbars.buttons["Done"].tap()
+        app.terminate(); app.launch()
+        XCTAssertTrue(app.textViews["prompt-editor"].waitForExistence(timeout: 10))
+        XCTAssertTrue((app.textViews["prompt-editor"].value as? String ?? "").contains("quiet glass sculpture"))
+        capture(app, "studio-offline")
+        app.buttons["settings-button"].tap()
+        XCTAssertTrue(app.navigationBars["Shape the result"].waitForExistence(timeout: 5))
+        capture(app, "settings-slate")
+        app.buttons["settings-done"].tap()
+        app.buttons["connection-button"].tap()
+        XCTAssertTrue(app.staticTexts["Your Mac.\nWithin reach."].waitForExistence(timeout: 5))
+        capture(app, "connection")
+    }
+    @MainActor func testConnectedPollingDoesNotInterruptActionsOrQueueLayout() throws {
+        let port = ProcessInfo.processInfo.environment["STUDIO_REVIEW_PORT"] ?? ""
+        try XCTSkipUnless(UInt16(port) != nil, "Requires the isolated Reach host fixture.")
+        let app = XCUIApplication(); app.launchArguments = ["--integration-review"]
+        app.launchEnvironment["STUDIO_REVIEW_PORT"] = port; app.launch()
+        let approve = app.buttons["approve-pairing"]
+        if approve.waitForExistence(timeout: 5) { approve.tap() }
+        else { app.buttons["connection-button"].tap() }
+        XCTAssertTrue(app.staticTexts["Connected for generation and file transfer. Desktop control stays in Reach."].waitForExistence(timeout: 30))
+        app.navigationBars.buttons["Done"].tap()
+        let prompt = app.textViews["prompt-editor"]; prompt.tap(); prompt.typeText("A quiet landscape")
+        XCTAssertFalse(app.buttons["generate-button"].exists)
+        app.toolbars.buttons["Done"].tap()
+        let generate = app.buttons["generate-button"]
+        XCTAssertTrue(generate.waitForExistence(timeout: 10))
+        // Sample across several four-second polls; no generation is submitted.
+        let deadline = Date().addingTimeInterval(13)
+        while Date() < deadline {
+            XCTAssertTrue(generate.isEnabled, "A background read must not disable Generate.")
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        app.tabBars.buttons["Queue"].tap()
+        let heading = app.staticTexts["On your Mac"]
+        let frame = heading.frame
+        let queueDeadline = Date().addingTimeInterval(9)
+        while Date() < queueDeadline {
+            XCTAssertFalse(app.staticTexts["Checking your Mac"].exists)
+            XCTAssertEqual(heading.frame, frame)
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        capture(app, "queue-steady-polling")
+    }
+    @MainActor func testRealMacGenerationAndReconnect() throws {
+        let port = ProcessInfo.processInfo.environment["STUDIO_REVIEW_PORT"] ?? ""
+        try XCTSkipUnless(UInt16(port) != nil, "Live host integration is an explicit separate run.")
+        let app = XCUIApplication(); app.launchArguments = ["--integration-review"]; app.launchEnvironment["STUDIO_REVIEW_PORT"] = port; app.launch()
+        // The isolated host compares both ephemeral codes before approving its side.
+        let approve = app.buttons["approve-pairing"]
+        if approve.waitForExistence(timeout: 5) { approve.tap() }
+        else { app.buttons["connection-button"].tap() }
+        XCTAssertTrue(app.staticTexts["Connected for generation and file transfer. Desktop control stays in Reach."].waitForExistence(timeout: 30))
+        app.navigationBars.buttons["Done"].tap()
+        if ProcessInfo.processInfo.environment["STUDIO_REVIEW_RESUME"] != "1" {
+        app.buttons["choose-model"].tap()
+        XCTAssertTrue(app.buttons["model-sdxl"].waitForExistence(timeout: 10)); app.buttons["model-sdxl"].tap()
+        let prompt = app.textViews["prompt-editor"]; prompt.tap()
+        prompt.press(forDuration: 1.2)
+        // Replace any persisted draft through the normal text selection menu.
+        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+        else { prompt.tap(withNumberOfTaps: 3, numberOfTouches: 1) }
+        prompt.typeText("An elegant amber glass sculpture on a dark slate pedestal, warm cinematic studio light, beautiful product photography.")
+        app.toolbars.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["generate-button"].isEnabled); app.buttons["generate-button"].tap()
+        XCTAssertTrue(app.staticTexts["On your Mac"].waitForExistence(timeout: 10))
+        capture(app, "queue-live")
+        // A second deliberate job exercises queue cancellation while the first runs.
+        app.tabBars.buttons["Studio"].tap()
+        app.buttons["generate-button"].tap()
+        } else { app.tabBars.buttons["Queue"].tap() }
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 15))
+        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: cancel)], timeout: 40) == .completed)
+        cancel.tap()
+        app.buttons["Cancel generation"].tap()
+        XCTAssertTrue(app.staticTexts["Cancelled"].waitForExistence(timeout: 20))
+        capture(app, "queue-cancelled")
+        XCUIDevice.shared.press(.home); app.activate()
+        let view = app.buttons.matching(NSPredicate(format: "label CONTAINS 'View & download'")).firstMatch
+        XCTAssertTrue(view.waitForExistence(timeout: 420), "Mac generation should complete without a duplicate submission after foreground reconnect.")
+        capture(app, "queue-completed"); view.tap()
+        let download = app.buttons["Download result"]
+        XCTAssertTrue(download.waitForExistence(timeout: 10)); download.tap()
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 60)); capture(app, "result-downloaded")
+        app.navigationBars.buttons["Done"].tap()
+        app.tabBars.buttons["Library"].tap(); capture(app, "library-live")
+        app.tabBars.buttons["Studio"].tap(); capture(app, "studio-live")
+    }
+    @MainActor private func capture(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+    }
+}

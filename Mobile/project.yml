@@ -1,0 +1,63 @@
+name: Studi0Gen
+options:
+  deploymentTarget:
+    iOS: '17.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: B7VLZJMQAL
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: '1.0.0'
+    CURRENT_PROJECT_VERSION: '20261209210300'
+    GENERATE_INFOPLIST_FILE: YES
+packages:
+  ReachKit:
+    path: ../../Reach
+targets:
+  Studi0Gen:
+    type: application
+    platform: iOS
+    sources: [App, Resources]
+    dependencies:
+      - package: ReachKit
+    settings:
+      base:
+        PRODUCT_NAME: Studi0Gen
+        PRODUCT_BUNDLE_IDENTIFIER: design.timothynice.stud0gen.ios
+        TARGETED_DEVICE_FAMILY: '1,2'
+        INFOPLIST_FILE: Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MACCATALYST: NO
+        INFOPLIST_KEY_CFBundleDisplayName: Studi0Gen
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.graphics-design
+  Studi0GenTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Studi0Gen
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: design.timothynice.stud0gen.tests
+        GENERATE_INFOPLIST_FILE: YES
+  Studi0GenUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Studi0Gen
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: design.timothynice.stud0gen.uitests
+        TEST_TARGET_NAME: Studi0Gen
+schemes:
+  Studi0Gen:
+    build:
+      targets:
+        Studi0Gen: all
+    test:
+      targets: [Studi0GenTests, Studi0GenUITests]
+      environmentVariables:
+        STUDIO_REVIEW_PORT: $(STUDIO_REVIEW_PORT)
+        STUDIO_REVIEW_RESUME: $(STUDIO_REVIEW_RESUME)

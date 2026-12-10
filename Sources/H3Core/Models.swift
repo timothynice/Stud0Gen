@@ -118,6 +118,25 @@ public struct LibraryStore {
     }
 }
 public struct RuntimeProgress {
+    public struct Sampling: Equatable {
+        public let completed: Int
+        public let total: Int
+        public var fraction: Double { Double(completed) / Double(total) }
+        public var label: String { "Sampling · step \(completed) of \(total) · \(Int(fraction * 100))%" }
+    }
+
+    /// Only step counters from known inference messages; dimensions and timings aren't progress.
+    public static func sampling(_ line: String) -> Sampling? {
+        let pattern = #"(?i)^\s*(?:DiT\s+|Sampling\.{0,3}\s*|step\s*[=:]?\s*)(\d+)\s*/\s*(\d+)\b"#
+        guard let expression = try? NSRegularExpression(pattern: pattern),
+              let match = expression.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+              let completedRange = Range(match.range(at: 1), in: line),
+              let totalRange = Range(match.range(at: 2), in: line),
+              let completed = Int(line[completedRange]), let total = Int(line[totalRange]),
+              total > 0, completed >= 0, completed <= total else { return nil }
+        return Sampling(completed: completed, total: total)
+    }
+
     public static func stage(_ line: String) -> String? {
         let lower = line.lowercased()
         if lower.contains("text encoder") || lower.contains("text_encoder") { return "Encoding prompt" }

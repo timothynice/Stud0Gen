@@ -12,7 +12,9 @@
 - Website downloads: `Stud0Gen.dmg`, `Stud0Gen-Sources.zip`, `SHA256SUMS.txt`
   under ignored `website/public/downloads/`. Keep corresponding FFmpeg source
   in app/source artifacts. Public DMGs must be signed/notarized and stapled.
-- No iOS target, TestFlight route or App Store review route exists in this repo.
+- The standalone iPhone/iPad project is `Mobile/Studi0Gen.xcodeproj`. Its verified
+  TestFlight archive/upload scripts and ReachKit requirements are in `Mobile/README.md`.
+  This route is independent of the Mac DMG and website delivery below.
 - LinkedIn text is a draft. Updating it does not authorize posting to LinkedIn.
 - Do not create a new GitHub release or hosting destination merely to save.
 
@@ -21,7 +23,7 @@
 | Level | Validation | Delivery |
 | --- | --- | --- |
 | Checkpoint | Inspect complete diff/untracked files and secrets | Commit/push main; no deployment |
-| Fast | Focused tests, build, signing, isolated native smoke | Commit/push and safe local Applications install; marketing/site deployment deferred |
+| Fast | Focused tests, build, signing, isolated native smoke | Commit/push and safe local Applications install and established iOS TestFlight group; marketing/site deployment deferred |
 | Full | `swift test`; `python3 -m unittest discover -s Tests/MCP`; shell/Python syntax; `python3 scripts/check-site.py`; real agent-control generation when inference/control changes; native continuity; desktop/mobile site and trailer review; accumulated docs/changelog/marketing review | Commit/push main, signed local install, notarized DMG+source archive, manual production Vercel deployment and deployed smoke |
 
 ## Full release sequence

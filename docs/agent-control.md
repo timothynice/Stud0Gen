@@ -217,3 +217,13 @@ that library's `imported-models.json`; only the native app writes this registry.
 Imported recipes carry family-aware defaults, local companion paths and pinned
 source provenance. Submit an imported model ID just like a built-in ID. Keep its
 registry and model folder with the library so history/reuse can resolve the model.
+
+## Asset kit requests (2.2)
+
+MCP `asset_kit` accepts `template` (`website`, `app-launch`, `game`), `brief`,
+`modelID` (installed image model), and optional `seed`. It returns named job IDs
+and a request/receipt manifest. Use `status`/bounded `wait` for each ID. The native
+app still executes one job at a time. On partial submission, keep all IDs and
+check uncertain receipts before retrying. Agent kits return a manifest directly;
+they do not create native Asset Kits panel records. The panel owns its own saved
+kit groups and export flow. Include Project Look guidance in the agent brief.

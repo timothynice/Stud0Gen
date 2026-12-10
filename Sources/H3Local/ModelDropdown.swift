@@ -4,6 +4,7 @@ import H3Core
 struct ModelDropdown: View {
     @EnvironmentObject private var studio: Studio
     @State private var expanded = false
+    @State private var previewID: String?
     @FocusState private var focusedModelID: String?
 
     private var orderedModels: [GenerationModel] {
@@ -39,36 +40,34 @@ struct ModelDropdown: View {
         .accessibilityHint("Opens image and video model choices")
         .help(studio.model.guide)
         .popover(isPresented: $expanded, arrowEdge: .trailing) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        modelSection(.image, title: "Image models")
-                        if studio.models.contains(where: { $0.mediaKind == .image }) && studio.models.contains(where: { $0.mediaKind == .video }) {
+            HStack(alignment: .top, spacing: 0) {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            modelSection(.image, title: "Image models")
                             Divider().padding(.horizontal, 8)
+                            modelSection(.video, title: "Video models")
+                        }.padding(12).background(OverlayScrollTreatment())
+                    }.frame(width: 310, height: 470)
+                        .onAppear {
+                            previewID = studio.modelID
+                            proxy.scrollTo(studio.modelID, anchor: .center)
+                            focusedModelID = studio.modelID
                         }
-                        modelSection(.video, title: "Video models")
-                    }
-                    .padding(12)
-                    .background(OverlayScrollTreatment())
+                        .onChange(of: focusedModelID) { _, id in
+                            if let id { previewID = id; proxy.scrollTo(id) }
+                        }
+                        .onMoveCommand { direction in
+                            guard direction == .up || direction == .down,
+                                  let index = orderedModels.firstIndex(where: { $0.id == focusedModelID }) else { return }
+                            let next = index + (direction == .down ? 1 : -1)
+                            if orderedModels.indices.contains(next) { focusedModelID = orderedModels[next].id }
+                        }
                 }
-                .frame(width: 360, height: min(480, CGFloat(studio.models.count) * 64 + 110))
-                .background(Studi0Theme.card)
-                .preferredColorScheme(.dark)
-                .onAppear {
-                    proxy.scrollTo(studio.modelID, anchor: .center)
-                    focusedModelID = studio.modelID
-                }
-                .onChange(of: focusedModelID) { _, id in
-                    if let id { proxy.scrollTo(id) }
-                }
-                .onMoveCommand { direction in
-                    guard direction == .up || direction == .down,
-                          let index = orderedModels.firstIndex(where: { $0.id == focusedModelID }) else { return }
-                    let next = index + (direction == .down ? 1 : -1)
-                    if orderedModels.indices.contains(next) { focusedModelID = orderedModels[next].id }
-                }
+                Divider()
+                modelDetails.frame(width: 270, height: 470)
+            }.background(Studi0Theme.card).preferredColorScheme(.dark)
                 .onExitCommand { expanded = false }
-            }
         }
         .onChange(of: studio.busy) { _, busy in
             if busy { expanded = false }
@@ -93,9 +92,8 @@ struct ModelDropdown: View {
                 ForEach(choices) { model in
                     Button {
                         guard !studio.busy else { return }
-                        // Reopening and choosing the current model should preserve its settings.
-                        if studio.modelID != model.id { studio.selectModel(model.id) }
-                        expanded = false
+                        previewID = model.id
+                        focusedModelID = model.id
                     } label: {
                         HStack(spacing: 11) {
                             modelIcon(kind)
@@ -115,7 +113,7 @@ struct ModelDropdown: View {
                         .multilineTextAlignment(.leading)
                         .padding(.horizontal, 8).padding(.vertical, 7)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Studi0Theme.brand.opacity(studio.modelID == model.id ? 0.08 : 0))
+                        .background(Studi0Theme.brand.opacity(previewID == model.id ? 0.1 : 0))
                         .clipShape(RoundedRectangle(cornerRadius: 7))
                         .contentShape(RoundedRectangle(cornerRadius: 7))
                     }
@@ -124,10 +122,45 @@ struct ModelDropdown: View {
                     .focused($focusedModelID, equals: model.id)
                     .id(model.id)
                     .help(model.guide)
+                    .accessibilityHint("Preview strengths, tradeoffs and limitations; use the Select model button to confirm")
                     .accessibilityIdentifier("modelChoice-\(model.id)")
                     .accessibilityAddTraits(studio.modelID == model.id ? .isSelected : [])
                 }
             }
+        }
+    }
+
+    private var previewModel: GenerationModel { studio.models.first { $0.id == previewID } ?? studio.model }
+    private var modelDetails: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("MODEL DETAILS").font(.system(size: 10, weight: .semibold, design: .monospaced)).foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 13) {
+                    Text(previewModel.name).font(Studi0Theme.font(size: 14, weight: .medium))
+                    Text(studio.modelStatus(previewModel)).font(.caption).foregroundStyle(Studi0Theme.brand)
+                    detail("Best for", previewModel.strengths, icon: "sparkles")
+                    detail("Tradeoffs", previewModel.weaknesses, icon: "slider.horizontal.3")
+                    detail("Limitations", previewModel.limitations, icon: "info.circle")
+                    if let source = previewModel.imported {
+                        Text("Imported from \(source.repository). Check the pinned model card for checkpoint-specific caveats.").font(.caption).foregroundStyle(.secondary)
+                        if let notes = source.notes { Text(notes).font(.caption).foregroundStyle(.secondary) }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).background(OverlayScrollTreatment())
+            }
+            Divider()
+            Button(previewModel.id == studio.modelID ? "Keep current model" : "Select model") {
+                guard !studio.busy else { return }
+                if previewModel.id != studio.modelID { studio.selectModel(previewModel.id) }
+                expanded = false
+            }.buttonStyle(Studi0ButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("confirmModelSelection")
+            Text("Browse with ↑ ↓. Selection changes only when confirmed.").font(.system(size: 10)).foregroundStyle(.secondary)
+        }.padding(16)
+    }
+    private func detail(_ title: String, _ text: String, icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Label(title, systemImage: icon).font(Studi0Theme.font(size: 11, weight: .medium)).foregroundStyle(Studi0Theme.brand)
+            Text(text).font(Studi0Theme.font(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
