@@ -2,7 +2,7 @@
 
 - App Store Connect app: `6845322017` (Studi0Gen).
 - Bundle: `design.timothynice.stud0gen.ios`.
-- Version: `1.0.0`; build: `20261209181407`.
+- Version: `1.0.0`; build: `20261209210500`.
 - Distribution: private Internal Testing group, one account-holder tester.
 - The signed, verified IPA was accepted by Apple on December 9, 2026.
 - Apple processing is `VALID`; internal build state is `IN_BETA_TESTING`.
@@ -34,3 +34,21 @@ largest accessibility text setting. Physical-device, relay, reference upload and
 video-generation validation remain separate checks. The Library shows this
 client’s owned recent jobs and downloaded copies; it does not sync the full Mac
 library. Reach currently permits one connected client at a time.
+
+
+## December 9 UI fixes
+
+Build `20261209210500`, source `bedaf19980aba121fec0aa42a0db37fd8a5d622b`,
+ReachKit `c47a851a48babe51db4903ba3067f7d14c653378`. Apple build
+`0c364da4-cc4b-429f-84be-80fbdc7e3c70` is VALID and IN_BETA_TESTING in the
+existing Internal Testing group (one tester). Beta notes were saved and group
+membership verified in both directions. Exported IPA source stamp, App Store
+profile, strict signature, privacy manifest and production-only resources passed.
+
+The Generate footer and tagline hide while typing; Done dismisses the keyboard.
+Background polling no longer disables actions or inserts a Queue loading row;
+job updates publish only when changed and cannot overwrite newer mutations.
+Settings rows and shape buttons match the shared slate/yellow palette. Six unit
+tests and offline UI regression passed; a signed live Reach test sampled several
+polls with Generate enabled and Queue layout steady. One SwiftUI frame warning
+was logged during the passing live test without a visible layout failure.

@@ -168,3 +168,45 @@ restored the original Application Support library and all 3 history items.
 No inference/control behavior changed in this UI refinement; no new generation
 was run for it. Recoverable backup: `output/pre-ui-refinement-20261203-195513`.
 Installed at `/Applications/Stud0Gen.app`; no public deployment performed.
+
+
+## Fast save — native iOS remote and polling fixes, December 9, 2026
+
+Product source: `bedaf19980aba121fec0aa42a0db37fd8a5d622b`. Saved the accumulated
+Mac creative workspace and standalone ReachKit iOS work. The phone footer hides
+while editing, polling no longer enters the mutation/transfer busy state, stale
+reads cannot overwrite newer mutations, unchanged job snapshots do not publish,
+and settings use the shared slate surfaces with yellow text controls.
+
+Validation: 48 Swift tests, 3 MCP tests, 6 mobile unit tests, offline navigation /
+draft / keyboard UI regression and signed live Reach polling regression passed.
+The live fixture compared both pairing codes, loaded real catalog/jobs, sampled
+Generate across 13 seconds and Queue across 9 seconds without disabled actions
+or loading-row layout changes. It submitted no generation. Simulator screenshots
+confirmed the keyboard footer and slate settings. One SwiftUI runtime frame
+warning occurred during the live test; assertions passed and no broken layout
+was observed. The first unsigned simulator attempt could not access Keychain;
+the normal signed simulator run passed. Earlier real SDXL/cancellation/download
+validation is retained in `Mobile/TESTFLIGHT.md`; it was not repeated for these
+presentation changes.
+
+Mac delivery: Developer ID signed 2.2.0 (10), strict nested signatures and source
+stamp verified, isolated native launch passed. After graceful shutdown, preserved
+the actual live Application Support library, preferences and old app in
+`~/Library/Application Support/Stud0Gen Backups/20261209-210139-pre-fast-mobile-fixes`.
+Ordinary installed relaunch held the original `.library.lock`; history SHA-256,
+all 10 IDs and 7 saved outputs matched. Control doctor reported running, ready,
+available engine and zero pending requests. The user's active Wan job finished
+before shutdown. Test host stopped gracefully; task simulator was removed.
+
+The Vercel project/account and absent Git deployment link were verified before
+pushing main. Fast defers accumulated Full editorial/help/marketing/site review,
+public notarized packaging and website deployment. The genuine Full freshness
+baseline above is unchanged. Physical-device, relay, reference-upload and video
+remote validation remain separate checks. iOS 1.0.0 (20261209210500) passed archive/export distribution checks and was
+uploaded once. Apple build `0c364da4-cc4b-429f-84be-80fbdc7e3c70` is VALID and
+IN_BETA_TESTING. Beta notes and the existing one-tester Internal Testing group
+were verified through App Store Connect, including the group's build list.
+Both installed Mac and iOS archive embed product source `bedaf19980aba121fec0aa42a0db37fd8a5d622b`.
+Subsequent verifier-only maintenance records that archive's source separately so
+later documentation commits do not invalidate an accepted artifact.
