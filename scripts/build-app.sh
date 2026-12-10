@@ -15,7 +15,11 @@ rm -rf "$APP/Contents/Resources/Stud0Gen.iconset"
 xcrun actool Assets.xcassets --compile "$APP/Contents/Resources" --platform macosx --minimum-deployment-target 26.0 --accent-color AccentColor
 # A source runtime is preferred; the signed H3 release is also a reproducible
 # local source for the unchanged H3 helper and its matching notices.
-LEGACY_APP="${STUD0GEN_LEGACY_APP:-${H3LOCAL_LEGACY_APP:-/Applications/H3 Local.app}}"
+LEGACY_APP="${STUD0GEN_LEGACY_APP:-${H3LOCAL_LEGACY_APP:-/Applications/Stud0Gen.app}}"
+# Older installations are a fallback only when no explicit source was supplied.
+if [[ ! -x "$LEGACY_APP/Contents/Resources/bin/h3-ncnn-vulkan" && -z "${STUD0GEN_LEGACY_APP:-${H3LOCAL_LEGACY_APP:-}}" ]]; then
+  LEGACY_APP="/Applications/H3 Local.app"
+fi
 if [[ -f "$RUNTIME_ROOT/build/h3-ncnn-vulkan" ]]; then
   cp "$RUNTIME_ROOT/build/h3-ncnn-vulkan" "$APP/Contents/Resources/bin/"
   cp /opt/homebrew/opt/libomp/lib/libomp.dylib "$APP/Contents/Frameworks/"

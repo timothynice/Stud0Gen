@@ -92,7 +92,7 @@ Swift targets retain their H3 names to keep source and test imports stable.
 
 `scripts/build-app.sh` assembles and Developer ID signs the app. It uses a source
 H3 runtime at `STUD0GEN_RUNTIME_ROOT`, or reuses the matching helper, frameworks
-and notices from `/Applications/H3 Local.app`. Set `STUD0GEN_LEGACY_APP` for another
+and notices from `/Applications/Stud0Gen.app`. Set `STUD0GEN_LEGACY_APP` for another
 location. The signing identity is configured in the script. No credentials are
 stored here. Public release packaging and notarization follow [the save workflow](docs/save-workflow.md).
 
