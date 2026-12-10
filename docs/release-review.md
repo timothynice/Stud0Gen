@@ -246,3 +246,36 @@ selected validation and delivery below are verified.
 Physical iPhone/iPad keyboard behavior, relay, remote references and remote video
 remain separate validation limits. No LinkedIn post, new GitHub release or App
 Review submission is authorized by this save.
+
+
+## December 10 prepared artifacts and blocked delivery
+
+Product source `93834b234baaef716a1156161e62e35b84b356ef` is committed and pushed
+to main. The remaining signed simulator UI run passed offline navigation/draft
+persistence/keyboard and connected polling/layout (two UI tests). Reviewed the
+keyboard screenshot: the slate Done inset meets the system keyboard without the
+previous large blank area. Physical-device validation remains outstanding.
+
+Prepared Mac 2.2.1 (11): strict signatures passed; Apple accepted app notarization
+`ed8910c0-2a9c-4735-a64c-cef01c5ea4c7` and DMG notarization
+`773d9af0-af61-44d9-bbf0-507da1c57658`. Both are stapled; Gatekeeper accepted the
+DMG. Corresponding source/FFmpeg archive and download checksums are prepared,
+and the final site checker passed. Signed native launch on a separate library
+passed, but its small SDXL job also stalled at model-file open and was cancelled.
+No inference/control implementation was changed to conceal the environmental
+failure.
+
+Prepared iOS 1.0.0 (20261210112509): archive/export verified App Store provisioning,
+strict signature, disabled debugging, privacy manifest, fonts, production-only
+resources and embedded product source. This IPA has **not** been uploaded; the
+previous December 9 TestFlight build remains current.
+
+The failed selected live check blocks local replacement, TestFlight upload and
+production deployment. Full delivery and freshness approval are **incomplete**.
+Task hosts stopped gracefully; task jobs cancelled; test apps closed; simulator,
+task browser/profile and HTTP servers removed/stopped. Original preferences were
+restored. An ordinary launch of the existing `/Applications/Stud0Gen.app` holds
+the original library lock, with all 17 history IDs and history digest unchanged.
+Existing app/data and recovery copies are retained. Evidence is under ignored
+`output/full-save-20261210`; final artifacts are under ignored `release/` and
+`Mobile/build/release/20261210112509`.
