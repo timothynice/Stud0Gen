@@ -33,6 +33,28 @@
   "buildCommand": null,
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "h3-local.vercel.app"
+        }
+      ],
+      "destination": "https://stud0gen.vercel.app/",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "h3-local-timothynices-projects.vercel.app"
+        }
+      ],
+      "destination": "https://stud0gen.vercel.app/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {
