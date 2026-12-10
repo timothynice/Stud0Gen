@@ -43,6 +43,7 @@ struct StudioView: View {
                                     .font(StudioTheme.font(15)).foregroundStyle(StudioTheme.muted).padding(.top, 8).padding(.leading, 4).allowsHitTesting(false)
                             }
                             TextEditor(text: $store.draft.prompt).scrollContentBackground(.hidden)
+                                .background(StudioTheme.surface)
                                 .font(StudioTheme.font(15)).frame(minHeight: 96).focused($editing)
                                 .accessibilityLabel("Prompt").accessibilityIdentifier("prompt-editor")
                         }
@@ -74,6 +75,7 @@ struct StudioView: View {
                 if let notice = store.notice { Text(notice).font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted) }
             }.padding(.horizontal, 20).padding(.bottom, 16).frame(maxWidth: 740).frame(maxWidth: .infinity)
         }
+        .background(StudioTheme.background)
         .scrollIndicators(.visible).scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !editing {
@@ -88,9 +90,17 @@ struct StudioView: View {
                     }
                     if !typeSize.isAccessibilitySize { Text("Your models. Your Mac. Your imagination.").font(StudioTheme.font(10)).foregroundStyle(StudioTheme.muted) }
                 }.dynamicTypeSize(...DynamicTypeSize.accessibility1).padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 10).frame(maxWidth: 740).frame(maxWidth: .infinity).background(StudioTheme.background)
+            } else {
+                HStack {
+                    Text("Your idea").font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
+                    Spacer()
+                    Button("Done") { editing = false }
+                        .font(StudioTheme.font(12, weight: .medium))
+                        .frame(minWidth: 60, minHeight: 44)
+                        .accessibilityIdentifier("dismiss-keyboard")
+                }.padding(.horizontal, 20).background(StudioTheme.background)
             }
         }
-        .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { editing = false } } }
         .sheet(isPresented: $showModels) { ModelPicker() }
         .sheet(isPresented: $showSettings) { GenerationSettings() }
         .sheet(item: $showResult) { ResultView(record: $0) }
@@ -137,13 +147,15 @@ struct ModelPicker: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    Text("Models installed on your connected Mac.").font(StudioTheme.font(12)).foregroundStyle(StudioTheme.muted).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Tap a model to use it. Tap it again or swipe down to close.").font(StudioTheme.font(12)).foregroundStyle(StudioTheme.muted).frame(maxWidth: .infinity, alignment: .leading)
                     if store.models.isEmpty { EmptyWorkspace(symbol: "externaldrive", title: "Your Mac has the models", detail: "Connect and approve access to load the model catalog.") }
                     ForEach(store.models.filter { $0.mediaKind.lowercased() == store.draft.kind }) { model in
                         Button {
-                            store.draft.apply(model)
-                            if !model.supportsInputImage { store.reference = nil }
-                            dismiss()
+                            if store.draft.modelID == model.id { dismiss() }
+                            else {
+                                store.draft.apply(model)
+                                if !model.supportsInputImage { store.reference = nil }
+                            }
                         } label: {
                             StudioCard {
                                 HStack(spacing: 14) {

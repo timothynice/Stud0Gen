@@ -10,6 +10,10 @@ It brings FLUX.2 klein, SDXL, ERNIE Image Turbo, Wan 2.2, and both downloaded LT
 
 Pick a model. Write a prompt. Set the canvas and generation controls. Save the result with its prompt, seed and settings. Images and video live together in a searchable library, with playback, reuse, import and export.
 
+The Create menu now brings together Explore & compare, Project Looks and Asset Kits: compare draft directions, keep a project’s visual guidance close, and turn a brief into three coordinated compositions. Model selection applies with one click.
+
+An iPhone/iPad companion is in private TestFlight, using Reach to connect to an awake Mac. Saved Macs reconnect automatically when possible, and downloaded mobile copies can be removed independently of Mac originals.
+
 A local CLI and MCP adapter let my tools submit generations, follow jobs and collect results. The native app stays the place to inspect and refine the work.
 
 The six new model entries all produced real outputs in integration checks on my M4 Max with 64 GB of memory. Video checks used very short clips at reduced settings; this isn’t a claim that every workflow or high-resolution video preset is validated. I also checked one complete image-to-video workflow: FLUX.2 klein generated the amber glass sculpture through MCP, then the local CLI sent that image to LTX-2.3 8-bit S for a 49-frame clip. Both jobs are retained in the native app library. Other reference-image workflows still need more testing, and generation speed varies considerably by model.

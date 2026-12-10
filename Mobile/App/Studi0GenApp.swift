@@ -30,6 +30,7 @@ struct WorkspaceView: View {
                 .badge(store.activeJobs.isEmpty ? nil : String(store.activeJobs.count))
             shell { LibraryView() }.tabItem { Label("Library", systemImage: "photo.on.rectangle") }.tag(2)
         }
+        .background(StudioTheme.background.ignoresSafeArea(.container))
         .font(StudioTheme.font(14)).foregroundStyle(StudioTheme.ink)
         .sheet(isPresented: $showConnection) { ConnectionView() }
         .onChange(of: store.peer.requiresApproval) { _, required in if required { showConnection = true } }
@@ -68,7 +69,9 @@ struct WorkspaceView: View {
                 }
                 content()
             }
-            .background(StudioTheme.background).toolbar(.hidden, for: .navigationBar)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(StudioTheme.background.ignoresSafeArea(.container))
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 }

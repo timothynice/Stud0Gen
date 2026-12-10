@@ -50,6 +50,7 @@ struct LibraryView: View {
     @State private var filter = "All"
     @State private var query = ""
     @State private var selection: MobileJob?
+    @State private var deleteTarget: MobileJob?
     private var records: [MobileJob] {
         store.completedJobs.filter { job in
             (filter == "All" || (filter == "Videos" ? job.isVideo : !job.isVideo)) &&
@@ -73,12 +74,20 @@ struct LibraryView: View {
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 320), spacing: 14)], alignment: .leading, spacing: 22) {
                     ForEach(records) { record in
-                        Button { selection = record } label: { tile(record) }.buttonStyle(.plain)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Button { selection = record } label: { tile(record) }.buttonStyle(.plain)
+                            Button(role: .destructive) { deleteTarget = record } label: {
+                                Label("Remove", systemImage: "trash").font(StudioTheme.font(11)).frame(minHeight: 44)
+                            }.disabled(store.busy)
+                        }
                             .accessibilityLabel("\(record.isVideo ? "Video" : "Image"), \(record.request.prompt), \(store.localURL(record) == nil ? "on Mac" : "saved on this device")")
                     }
                 }
             }.padding(20).frame(maxWidth: 1100).frame(maxWidth: .infinity)
         }.scrollIndicators(.visible).refreshable { await store.refresh() }
+            .confirmationDialog("Remove from this device?", isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }), titleVisibility: .visible) {
+                if let target = deleteTarget { Button("Remove", role: .destructive) { Task { await store.remove(target) }; deleteTarget = nil } }
+            } message: { Text("This removes the entry and downloaded copy from this device’s library and queue. The original stays on your Mac.") }
             .sheet(item: $selection) { ResultView(record: $0) }
     }
     private func tile(_ record: MobileJob) -> some View {

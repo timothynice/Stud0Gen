@@ -5,6 +5,7 @@ struct QueueView: View {
     @State private var cancelTarget: MobileJob?
     @State private var abandonTarget: MobileJob?
     @State private var result: MobileJob?
+    @State private var deleteTarget: MobileJob?
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -39,6 +40,13 @@ struct QueueView: View {
             .confirmationDialog("Stop retrying this request?", isPresented: Binding(get: { abandonTarget != nil }, set: { if !$0 { abandonTarget = nil } }), titleVisibility: .visible) {
                 if let target = abandonTarget { Button("Stop retrying", role: .destructive) { store.stopRetrying(target); abandonTarget = nil } }
             } message: { Text("This does not cancel generation on your Mac. The request may already be running. Reconnect and check before starting the same idea again.") }
+            .confirmationDialog("Remove from this device?", isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }), titleVisibility: .visible) {
+                if let target = deleteTarget {
+                    Button(target.active ? "Cancel & remove" : "Remove", role: .destructive) {
+                        Task { await store.remove(target) }; deleteTarget = nil
+                    }
+                }
+            } message: { Text("Active requests are cancelled on your Mac first. Downloaded copies and this entry are removed from your phone. Original results stay on your Mac.") }
             .sheet(item: $result) { ResultView(record: $0) }
     }
     private func jobCard(_ record: MobileJob) -> some View {
@@ -77,6 +85,10 @@ struct QueueView: View {
                         Button("Reuse settings") { store.reuse(record) }.font(StudioTheme.font(12))
                     }
                 }.frame(minHeight: 44)
+                Button(role: .destructive) { deleteTarget = record } label: {
+                    Label("Remove from device", systemImage: "trash")
+                }.font(StudioTheme.font(11)).frame(minHeight: 44)
+                    .disabled(store.busy || ((record.active || !record.confirmed) && (!store.connected || !store.authorized)))
                 if !record.confirmed {
                     Button("Stop retrying…", role: .destructive) { abandonTarget = record }.font(StudioTheme.font(11)).frame(minHeight: 44)
                 }

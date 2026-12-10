@@ -71,4 +71,24 @@ final class AssetKitTests: XCTestCase {
         XCTAssertFalse(exportedReference.hasPrefix("/"))
         XCTAssertEqual(try Data(contentsOf: destination.appendingPathComponent(exportedReference)), Data([4, 5]))
     }
+    @MainActor func testExportRejectsMissingOutputsAndClearsUnavailableReference() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let output = root.appendingPathComponent("hero.png")
+        var job = Generation(prompt: "Hero", modelID: "sdxl", inputImage: root.appendingPathComponent("missing-private-reference.png").path)
+        job.state = "Completed"; job.output = output.path
+        let run = AssetKitRun(title: "Website", brief: "Brief", assets: [KitAsset(name: "hero", request: job)])
+        let store = AssetKitStore(root: root)
+        let destination = root.appendingPathComponent("export")
+        XCTAssertThrowsError(try store.export(run, items: [job], to: destination))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+        try Data([1, 2, 3]).write(to: output)
+        try store.export(run, items: [job], to: destination)
+        let manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: destination.appendingPathComponent("manifest.json"))) as? [String: Any])
+        let assets = try XCTUnwrap(manifest["assets"] as? [[String: Any]])
+        let generation = try XCTUnwrap(assets.first?["generation"] as? [String: Any])
+        XCTAssertEqual(generation["inputImage"] as? String, "")
+    }
+
 }

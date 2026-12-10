@@ -56,6 +56,26 @@ final class WorkspaceTests: XCTestCase {
         let request = try validDraft().request(referenceID: reference)
         XCTAssertNil(request.frames); XCTAssertEqual(request.referenceID, reference)
     }
+    func testRemovalDeletesOnlySelectedHostsCopies() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = WorkspaceFiles(root: root)
+        let request = ReachGenerationRequest(modelID: "sdxl", prompt: "test")
+        let record = MobileJob(request: request, status: ReachRemoteJob(id: request.id, state: "Completed", detail: "", hasResult: true, resultExtension: "png"), createdAt: Date(), confirmed: true)
+        let first = try XCTUnwrap(files.output(hostID: "first", job: record))
+        let other = try XCTUnwrap(files.output(hostID: "other", job: record))
+        try files.write(Data([1]), to: first)
+        try files.write(Data([2]), to: other)
+        try files.write(Data([3]), to: files.reference(hostID: "first", id: record.id))
+        try files.save([record.id], name: "removed-jobs.json", hostID: "first")
+        try files.removeCopies(hostID: "first", job: record)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: files.reference(hostID: "first", id: record.id).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: other.path))
+        XCTAssertEqual(files.load([UUID].self, name: "removed-jobs.json", hostID: "first"), [record.id])
+        XCTAssertNil(files.load([UUID].self, name: "removed-jobs.json", hostID: "other"))
+        try files.removeCopies(hostID: "first", job: record)
+    }
     private func validDraft() -> GenerationDraft {
         var draft = GenerationDraft(); draft.modelID = "flux2-klein"; draft.prompt = "A glass sculpture"; draft.width = 512; draft.height = 512
         return draft

@@ -33,7 +33,8 @@ longer and need substantially more memory.
 2. Build with `scripts/build-app.sh` and open `release/Stud0Gen.app`.
 3. In Model setup, choose the folder holding the existing Draw Things models
    (on this Mac, `/Volumes/Fast HD/AIModels`). Keep the external drive mounted.
-4. Choose a model, write a prompt, set the canvas and Generate. Supported models
+4. Click a model to select it immediately; click it again or outside to close.
+   Write a prompt, set the canvas and Generate. Supported models
    also accept a reference image. Controls change for images and videos.
 5. Reuse settings, import images/MP4s, export results or show them in Finder.
 
@@ -43,7 +44,7 @@ metadata for community variants; see the engine notes before moving that data.
 
 Prompts, settings, reference inputs, PNG/MP4 outputs, thumbnails and runtime logs
 are saved in `~/Library/Application Support/Stud0Gen/`. On first launch, existing
-Existing history and media are copied into the new library; the original library
+history and media are copied into the new library; the original library
 is preserved. Missing external weights are reported rather than downloaded
 silently. H3 has its own resumable download/verification flow with pinned
 revisions and hashes. Deleting a library item moves its folder to macOS Trash.
@@ -106,7 +107,8 @@ recorded in [VALIDATION.md](VALIDATION.md).
 Open **Create** for Explore & compare, Project Looks, and Asset Kits. Explore queues
 2/4 drafts and preserves comparison sessions; Project Looks saves style guidance,
 palettes and copied references; kits expand a website/app/game brief into three
-coordinated images with portable manifest export. See
+coordinated images with portable manifest export. Looks protect unsaved edits and
+let you choose a primary reference. Kits show readiness, progress and safe retries. See
 [the short feature tour](docs/creative-workspace/index.html) for testing steps.
 
 A private library `EngineMetadata` folder can retain a known working local
@@ -114,3 +116,17 @@ Draw Things metadata snapshot, avoiding repeated reads from another app's protec
 container. It contains JSON metadata only, never checkpoint weights. Isolated
 validation can set `STUD0GEN_MODELS_ROOT` and `STUD0GEN_METADATA_ROOT`; ordinary
 launches retain the user's configured model folder.
+
+## iPhone and iPad companion
+
+The native companion is available through the existing private TestFlight group;
+it is not a public App Store release. Pair with Reach on your awake Mac and approve
+generation/file-transfer access. The phone reconnects to the saved Mac at launch
+and while active, using LAN or an already configured private relay. Explicit
+disconnect stays respected. iOS suspension closes the connection; reopening
+restores it when possible, while generation continues on the Mac.
+
+Remove deletes this device’s entry and downloaded copy from Library and Queue.
+Active requests must be cancelled on the Mac first. Mac originals stay intact.
+The phone shows this client’s recent jobs, not the complete desktop library.
+See [mobile setup and limits](Mobile/README.md).

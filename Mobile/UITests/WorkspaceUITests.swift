@@ -17,7 +17,7 @@ final class WorkspaceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Connect your Mac"].exists)
         XCTAssertFalse(app.staticTexts["Your models. Your Mac. Your imagination."].exists)
         capture(app, "keyboard-footer-hidden")
-        app.toolbars.buttons["Done"].tap()
+        app.buttons["dismiss-keyboard"].tap()
         app.terminate(); app.launch()
         XCTAssertTrue(app.textViews["prompt-editor"].waitForExistence(timeout: 10))
         XCTAssertTrue((app.textViews["prompt-editor"].value as? String ?? "").contains("quiet glass sculpture"))
@@ -42,7 +42,7 @@ final class WorkspaceUITests: XCTestCase {
         app.navigationBars.buttons["Done"].tap()
         let prompt = app.textViews["prompt-editor"]; prompt.tap(); prompt.typeText("A quiet landscape")
         XCTAssertFalse(app.buttons["generate-button"].exists)
-        app.toolbars.buttons["Done"].tap()
+        app.buttons["dismiss-keyboard"].tap()
         let generate = app.buttons["generate-button"]
         XCTAssertTrue(generate.waitForExistence(timeout: 10))
         // Sample across several four-second polls; no generation is submitted.
@@ -75,13 +75,14 @@ final class WorkspaceUITests: XCTestCase {
         if ProcessInfo.processInfo.environment["STUDIO_REVIEW_RESUME"] != "1" {
         app.buttons["choose-model"].tap()
         XCTAssertTrue(app.buttons["model-sdxl"].waitForExistence(timeout: 10)); app.buttons["model-sdxl"].tap()
+        if app.navigationBars["Choose a model"].exists { app.navigationBars.buttons["Done"].tap() }
         let prompt = app.textViews["prompt-editor"]; prompt.tap()
         prompt.press(forDuration: 1.2)
         // Replace any persisted draft through the normal text selection menu.
         if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
         else { prompt.tap(withNumberOfTaps: 3, numberOfTouches: 1) }
         prompt.typeText("An elegant amber glass sculpture on a dark slate pedestal, warm cinematic studio light, beautiful product photography.")
-        app.toolbars.buttons["Done"].tap()
+        app.buttons["dismiss-keyboard"].tap()
         XCTAssertTrue(app.buttons["generate-button"].isEnabled); app.buttons["generate-button"].tap()
         XCTAssertTrue(app.staticTexts["On your Mac"].waitForExistence(timeout: 10))
         capture(app, "queue-live")
@@ -106,6 +107,25 @@ final class WorkspaceUITests: XCTestCase {
         app.navigationBars.buttons["Done"].tap()
         app.tabBars.buttons["Library"].tap(); capture(app, "library-live")
         app.tabBars.buttons["Studio"].tap(); capture(app, "studio-live")
+        // Relaunch without fixture connection hooks: the saved Mac must reconnect itself.
+        app.terminate(); app.launchArguments = []; app.launchEnvironment = [:]; app.launch()
+        let connected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Mac connected'"), object: app.buttons["connection-button"])
+        XCTAssertEqual(XCTWaiter.wait(for: [connected], timeout: 45), .completed)
+        app.tabBars.buttons["Library"].tap()
+        let remove = app.buttons["Remove"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 10)); remove.tap()
+        let confirmation = app.buttons.matching(identifier: "Remove")
+        confirmation.element(boundBy: confirmation.count - 1).tap()
+        XCTAssertTrue(app.staticTexts["Room for your imagination"].waitForExistence(timeout: 10))
+        app.terminate(); app.launch()
+        app.tabBars.buttons["Library"].tap()
+        XCTAssertTrue(app.staticTexts["Room for your imagination"].waitForExistence(timeout: 10))
+        let refreshDeadline = Date().addingTimeInterval(9)
+        while Date() < refreshDeadline {
+            XCTAssertTrue(app.staticTexts["Room for your imagination"].exists, "Removed jobs must stay hidden after reconnect and polling.")
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        capture(app, "library-after-removal")
     }
     @MainActor private func capture(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)

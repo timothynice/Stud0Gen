@@ -54,4 +54,31 @@ final class ProjectLooksTests: XCTestCase {
         XCTAssertEqual(studio.modelID, "sdxl")
         XCTAssertEqual(studio.prompt, applied)
     }
+    @MainActor func testUnreadableReferenceDoesNotChangeComposer() throws {
+        let (studio, root) = try StudioTests().fixture()
+        defer { studio.controlTimer?.invalidate(); try? FileManager.default.removeItem(at: root) }
+        studio.selectModel("sdxl")
+        studio.prompt = "Original subject"
+        studio.inputImage = "original.png"
+        let reference = root.appendingPathComponent("invalid.png")
+        try Data("not an image".utf8).write(to: reference)
+        var look = ProjectLook.studi0
+        look.modelID = "flux2-klein"
+        look.referencePaths = [reference.path]
+        XCTAssertThrowsError(try studio.applyProjectLook(look))
+        XCTAssertEqual(studio.modelID, "sdxl")
+        XCTAssertEqual(studio.prompt, "Original subject")
+        XCTAssertEqual(studio.inputImage, "original.png")
+    }
+    @MainActor func testFailedDeleteRetainsStoredLook() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ProjectLooksStore(root: root)
+        let original = store.looks
+        try FileManager.default.createDirectory(at: store.index, withIntermediateDirectories: true)
+        XCTAssertFalse(store.delete(.studi0))
+        XCTAssertEqual(store.looks, original)
+        XCTAssertNotNil(store.error)
+    }
+
 }

@@ -33,13 +33,18 @@ Optional away-from-home access uses the Mac's configured private relay invitatio
 - Studio: canvas-led composer, image/video model catalog, reference photos/files,
   canvas, steps, guidance, seed and negative prompt. Drafts persist on the phone.
 - Queue: authoritative Mac job states, explicit cancellation and recovery of
-  uncertain submission using the original immutable request UUID.
+  uncertain submission using the original immutable request UUID. Remove cancels active
+  requests first, then removes the entry and any downloaded copy from this device;
+  the Mac's originals are retained. Removed entries stay hidden across refreshes.
 - Library: this client's recent completed jobs and downloaded local copies, image
   zoom, video playback, reuse settings, system sharing and explicit Save to Photos.
   This is not the full desktop library. Undownloaded originals show an honest
   placeholder; the current protocol does not offer remote thumbnails.
 - Connection: saved identities, discovery, code comparison, Mac-side access,
-  invitation import, reconnect, explicit disconnect and forget.
+  invitation import, automatic reconnect, explicit disconnect and forget. The last
+  saved Mac reconnects at launch and on return to the foreground, with capped
+  backoff while unavailable. Explicit disconnect stays respected across launches.
+  iOS suspension closes the transport; jobs continue on the Mac.
 
 Files and pending intent are isolated by authenticated Mac fingerprint. Downloads
 are limited to 512 MiB by ReachKit and verified before becoming visible. References

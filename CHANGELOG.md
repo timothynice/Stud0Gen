@@ -1,3 +1,14 @@
+# Changelog
+
+## 2.2.1 — December 10, 2026
+
+- Refreshed Explore, Project Looks and Asset Kits with integrated slate surfaces, Poppins typography and clearer next steps.
+- Select models immediately; keep choices open until selecting the current model again or dismissing the picker.
+- Protect unsaved looks, validate primary references before changing the composer, and guard missing kit exports and retries.
+- iPhone/iPad reconnects to the saved Mac at launch and after interruptions while active, respecting explicit disconnect.
+- Remove mobile library/queue entries and downloaded copies; active requests require confirmed cancellation. Mac originals remain.
+- Keep the prompt keyboard area on the shared slate background with a compact Done bar.
+
 ## 2.2.0 · Creative workspace
 
 - Preview canvas proportions and model strengths, tradeoffs and limitations before selecting.
@@ -10,7 +21,6 @@
 - Share the durable native queue across UI batches and agent requests.
 - Prepare recipe-specific model views without enumerating unrelated external-drive folders.
 
-# Changelog
 
 ## 2.1.0 — December 3, 2026
 

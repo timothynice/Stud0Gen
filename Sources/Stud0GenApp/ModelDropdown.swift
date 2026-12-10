@@ -92,8 +92,13 @@ struct ModelDropdown: View {
                 ForEach(choices) { model in
                     Button {
                         guard !studio.busy else { return }
-                        previewID = model.id
-                        focusedModelID = model.id
+                        if studio.modelID == model.id {
+                            expanded = false
+                        } else {
+                            studio.selectModel(model.id)
+                            previewID = model.id
+                            focusedModelID = model.id
+                        }
                     } label: {
                         HStack(spacing: 11) {
                             modelIcon(kind)
@@ -122,7 +127,7 @@ struct ModelDropdown: View {
                     .focused($focusedModelID, equals: model.id)
                     .id(model.id)
                     .help(model.guide)
-                    .accessibilityHint("Preview strengths, tradeoffs and limitations; use the Select model button to confirm")
+                    .accessibilityHint("Select immediately. Click the selected model again to close.")
                     .accessibilityIdentifier("modelChoice-\(model.id)")
                     .accessibilityAddTraits(studio.modelID == model.id ? .isSelected : [])
                 }
@@ -148,13 +153,8 @@ struct ModelDropdown: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).background(OverlayScrollTreatment())
             }
             Divider()
-            Button(previewModel.id == studio.modelID ? "Keep current model" : "Select model") {
-                guard !studio.busy else { return }
-                if previewModel.id != studio.modelID { studio.selectModel(previewModel.id) }
-                expanded = false
-            }.buttonStyle(Studi0ButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
-                .accessibilityIdentifier("confirmModelSelection")
-            Text("Browse with ↑ ↓. Selection changes only when confirmed.").font(.system(size: 10)).foregroundStyle(.secondary)
+            Text("Click a model to use it. Click it again or outside to close. Browse details with ↑ ↓.")
+                .font(Studi0Theme.font(size: 10)).foregroundStyle(.secondary)
         }.padding(16)
     }
     private func detail(_ title: String, _ text: String, icon: String) -> some View {

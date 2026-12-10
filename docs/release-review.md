@@ -210,3 +210,39 @@ were verified through App Store Connect, including the group's build list.
 Both installed Mac and iOS archive embed product source `bedaf19980aba121fec0aa42a0db37fd8a5d622b`.
 Subsequent verifier-only maintenance records that archive's source separately so
 later documentation commits do not invalidate an accepted artifact.
+
+
+# Full review in progress — December 10, 2026
+
+This batch reviews all saves since the December 3 genuine Full baseline, including
+model management, collapsed rails, the creative workspace, iOS Reach companion,
+and the Stud0Gen repository/site rename. The baseline is not advanced until all
+selected validation and delivery below are verified.
+
+- Source: Explore, Project Looks and Asset Kits now use shared slate/Poppins/yellow
+  styling, immediate model selection and stronger readiness/validation behavior.
+  Mobile adds saved-Mac foreground reconnect, persistent host-scoped removal and
+  a keyboard Done inset. Removing a phone entry preserves Mac originals.
+- Passed: 51 Swift tests, three MCP tests, shell/Python syntax, source/public
+  website parity, local links and trailer format/decode. Seven signed simulator
+  unit tests passed. Native Create tools and immediate selection were reviewed.
+- Reviewed/updated: README, changelog, mobile guide, privacy, creative tour and
+  LinkedIn draft. Desktop/mobile website layouts, loaded images and trailer
+  playback were reviewed. A fresh native Explore screenshot is included. The
+  existing 15-second trailer remains representative and is explicitly edited.
+- The selected live iOS check paired securely, submitted jobs and confirmed queued
+  cancellation. Generation then stalled opening an existing external model file;
+  an independent direct file read also stalled. Real completion/download, saved
+  launch reconnect and removal/relaunch verification remain pending. This failure
+  is retained; it is not represented as a passing check.
+- Mac 2.2.1 (11) and iOS 1.0.0 (20261210112509) are the prepared versions.
+  Packaging, installation, TestFlight availability and production website
+  deployment remain pending; no delivery is claimed by this source record.
+- Before replacement, the original app was quit gracefully and its actual
+  Application Support library (17 history IDs), preferences and app backed up in
+  `~/Library/Application Support/Stud0Gen Backups/20261210-112755-pre-full-create-mobile`.
+  The backup preserves model symlinks. Isolated tests use a separate library.
+
+Physical iPhone/iPad keyboard behavior, relay, remote references and remote video
+remain separate validation limits. No LinkedIn post, new GitHub release or App
+Review submission is authorized by this save.

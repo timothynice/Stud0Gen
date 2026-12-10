@@ -62,7 +62,10 @@ final class WorkspaceStore: ObservableObject {
             let mac = savedMacs.first { $0.id == last }
             hostID = last; hostName = mac?.name ?? UserDefaults.standard.string(forKey: "lastWorkspaceName") ?? "Your Mac"; selectedMac = mac
             jobs = files.load([MobileJob].self, name: "jobs.json", hostID: last) ?? []
+            let removed = Set(files.load([UUID].self, name: "removed-jobs.json", hostID: last) ?? [])
+            jobs.removeAll { removed.contains($0.id) }
         }
+        wantsConnection = selectedMac != nil && !UserDefaults.standard.bool(forKey: "workspaceManualDisconnect")
         #if DEBUG
         if CommandLine.arguments.contains("--integration-review") {
             reviewObservation = peer.$pairingCode.sink { code in
@@ -73,7 +76,10 @@ final class WorkspaceStore: ObservableObject {
         }
         #endif
         observation = peer.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
-        peer.onIdentityVerified = { [weak self] in self?.connector.identityVerified() }
+        peer.onIdentityVerified = { [weak self] in
+            self?.connector.identityVerified()
+            self?.retryTask?.cancel(); self?.retryTask = nil
+        }
         peer.onAuthenticated = { [weak self] in self?.authenticated() }
         peer.onDisconnected = { [weak self] in self?.disconnected() }
         peer.onConnectionFailure = { [weak self] message in
@@ -104,11 +110,14 @@ final class WorkspaceStore: ObservableObject {
         startPolling()
     }
     func background() {
-        foreground = false; retryTask?.cancel(); pollTask?.cancel(); connector.cancel()
+        foreground = false; retryTask?.cancel(); retryTask = nil; pollTask?.cancel(); connector.cancel()
         peer.disconnect()
     }
     func connect(_ mac: SavedMac) {
-        prepare(); selectedMac = mac; initialRelay = mac.relay; hostName = mac.name
+        prepare(); attemptConnection(mac)
+    }
+    private func attemptConnection(_ mac: SavedMac) {
+        selectedMac = mac; initialRelay = mac.relay; hostName = mac.name
         let local = peer.discoveredHosts.first { $0.identityID == mac.id }
         connector.start(local: local.map { host in { [weak self] in self?.peer.connect(to: host, expectedIdentity: mac.identity) } },
             relay: mac.relay.map { relay in { [weak self] in self?.peer.connectRelay(url: relay.url, room: relay.room, expectedIdentity: mac.identity) } })
@@ -133,22 +142,26 @@ final class WorkspaceStore: ObservableObject {
         peer.connectRelay(url: relay.url, room: relay.room)
     }
     private func prepare() {
-        wantsConnection = false; connector.cancel(); retryTask?.cancel(); peer.disconnect()
-        wantsConnection = true; retryCount = 0; error = nil; notice = nil
+        wantsConnection = false; connector.cancel(); retryTask?.cancel(); retryTask = nil; peer.disconnect()
+        wantsConnection = true; UserDefaults.standard.set(false, forKey: "workspaceManualDisconnect")
+        retryCount = 0; error = nil; notice = nil
     }
     func disconnect() {
-        wantsConnection = false; retryTask?.cancel(); connector.cancel(); peer.disconnect()
+        wantsConnection = false; UserDefaults.standard.set(true, forKey: "workspaceManualDisconnect")
+        retryTask?.cancel(); retryTask = nil; connector.cancel(); peer.disconnect()
     }
     private func authenticated() {
         guard let identity = peer.remoteIdentity else { return }
         sessionID = UUID(); refreshID = nil; connection.authenticated(); operationID = nil; busy = false; authorized = false
-        retryTask?.cancel(); retryCount = 0
+        retryTask?.cancel(); retryTask = nil; retryCount = 0
         let mac = SavedMac(identity: identity, name: peer.remoteName, relay: initialRelay ?? savedMacs.first(where: { $0.identity == identity })?.relay)
         remember(mac)
         hostID = mac.id; hostName = mac.name
         UserDefaults.standard.set(mac.id, forKey: "lastWorkspaceHost")
         UserDefaults.standard.set(mac.name, forKey: "lastWorkspaceName")
         jobs = files.load([MobileJob].self, name: "jobs.json", hostID: mac.id) ?? []
+        let removed = Set(files.load([UUID].self, name: "removed-jobs.json", hostID: mac.id) ?? [])
+        jobs.removeAll { removed.contains($0.id) }
         models = []; error = nil
         Task { await refresh() }; startPolling()
     }
@@ -159,17 +172,18 @@ final class WorkspaceStore: ObservableObject {
     private func disconnected() {
         sessionID = UUID(); refreshID = nil; connection.disconnected(); operationID = nil
         authorized = false; busy = false; transferProgress = nil; activity = ""
+        if wantsConnection && foreground { scheduleRetry() }
     }
     private func scheduleRetry() {
-        guard retryTask == nil, retryCount < 4 else { return }
-        retryCount += 1
+        guard retryTask == nil, wantsConnection, foreground, selectedMac != nil else { return }
+        retryCount = min(retryCount + 1, 5)
         let attempt = retryCount
         retryTask = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(Double(min(16, 1 << attempt)))) } catch { return }
+            do { try await Task.sleep(for: .seconds(Double(min(30, 1 << attempt)))) } catch { return }
             guard let self else { return }; self.retryTask = nil
             guard self.wantsConnection, self.foreground, !self.connected, let mac = self.selectedMac else { return }
-            // Preserve the bounded retry count across the new transport attempt.
-            self.connect(mac); self.retryCount = attempt
+            self.connector.cancel()
+            self.attemptConnection(mac)
         }
     }
     func forgetDevices() {
@@ -234,8 +248,9 @@ final class WorkspaceStore: ObservableObject {
             let summaries = try await connection.request("jobs", ReachServiceAccess(scopes: []), as: [ReachRemoteJobSummary].self)
             try requireSession(session)
             guard revision == mutationRevision, !busy else { return }
+            let removed = Set(files.load([UUID].self, name: "removed-jobs.json", hostID: hostID ?? "") ?? [])
             var refreshed = jobs
-            for summary in summaries {
+            for summary in summaries where !removed.contains(summary.id) {
                 if let index = refreshed.firstIndex(where: { $0.id == summary.id }) {
                     refreshed[index].status = summary.job; refreshed[index].confirmed = summary.job.state != "Pending"
                 } else {
@@ -298,6 +313,32 @@ final class WorkspaceStore: ObservableObject {
             let status = try await connection.request("cancel", ReachJobID(record.id), as: ReachRemoteJob.self)
             try requireSession(session); try update(status)
         } catch { if session == sessionID { self.error = error.localizedDescription } }
+    }
+    /// Removes this phone's history and copies. The Mac retains its original result.
+    func remove(_ record: MobileJob) async {
+        guard !busy, let hostID else { return }
+        let removalSession = sessionID
+        if record.active || !record.confirmed {
+            guard connected, authorized else {
+                error = "Reconnect to cancel this request before removing it."; return
+            }
+            await cancel(record)
+            guard sessionID == removalSession, self.hostID == hostID else { return }
+            guard let current = jobs.first(where: { $0.id == record.id }), current.confirmed, !current.active else {
+                error = "Wait for your Mac to confirm cancellation before removing this request."; return
+            }
+        }
+        // No suspension after this point: a poll cannot race the durable removal.
+        mutationRevision += 1
+        do {
+            var removed = Set(files.load([UUID].self, name: "removed-jobs.json", hostID: hostID) ?? [])
+            removed.insert(record.id)
+            try files.removeCopies(hostID: hostID, job: record)
+            try files.save(Array(removed), name: "removed-jobs.json", hostID: hostID)
+            jobs.removeAll { $0.id == record.id }
+            try saveJobs()
+            notice = "Removed from this device. Originals stay on your Mac."
+        } catch { self.error = error.localizedDescription }
     }
     func localURL(_ record: MobileJob) -> URL? {
         guard let hostID, let url = files.output(hostID: hostID, job: record), FileManager.default.fileExists(atPath: url.path) else { return nil }

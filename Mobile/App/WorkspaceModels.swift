@@ -74,6 +74,14 @@ struct WorkspaceFiles {
         return folder(hostID: hostID).appendingPathComponent("\(job.id.uuidString).\(ext)")
     }
     func reference(hostID: String, id: UUID) -> URL { folder(hostID: hostID).appendingPathComponent("reference-\(id.uuidString).png") }
+    func removeCopies(hostID: String, job: MobileJob) throws {
+        // Always consider both known result types, even if a status no longer advertises one.
+        let urls = ["png", "mp4"].map { folder(hostID: hostID).appendingPathComponent("\(job.id.uuidString).\($0)") }
+            + [reference(hostID: hostID, id: job.id)]
+        for url in urls where FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.removeItem(at: url)
+        }
+    }
     func save<T: Encodable>(_ value: T, name: String, hostID: String) throws {
         try write(try JSONEncoder().encode(value), to: folder(hostID: hostID).appendingPathComponent(name))
     }
