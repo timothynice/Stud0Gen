@@ -5,6 +5,12 @@ The app is `Sources/Stud0GenApp`; shared model/history/control types are `Source
 the JSON helper is `Sources/Stud0GenControl`. Read `docs/agent-control.md` for
 Codex/Claude generation workflows and `docs/save-workflow.md` for delivery.
 
+## Product naming
+
+Use **Stud0Gen** in UI, prose, documentation and AI prompts. Existing checkout,
+repository and hosting identifiers are infrastructure details, not product names.
+Preserve previous settings/library lookup keys only for migration compatibility.
+
 ## Generate through the app
 
 Use the installed `stud0gen` CLI or `scripts/stud0gen-mcp.py` MCP adapter. Start
