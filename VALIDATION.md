@@ -1,4 +1,4 @@
-# H3 Local validation — December 2, 2026
+# Stud0Gen validation — December 2, 2026
 
 Test machine: Apple M4 Max, 64 GB unified memory, macOS 26. Native arm64 release,
 Developer ID signed with hardened runtime. Models and scratch on an external

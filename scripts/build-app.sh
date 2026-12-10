@@ -1,9 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-RUNTIME_ROOT="${H3LOCAL_RUNTIME_ROOT:-$PWD/vendor/h3-ncnn-vulkan}"
+# Previous environment names remain compatibility aliases; prefer STUD0GEN_*.
+RUNTIME_ROOT="${STUD0GEN_RUNTIME_ROOT:-${H3LOCAL_RUNTIME_ROOT:-$PWD/vendor/h3-ncnn-vulkan}}"
 swift build -c release --arch arm64
-APP="${H3LOCAL_APP_OUTPUT:-release/Stud0Gen.app}"
+APP="${STUD0GEN_APP_OUTPUT:-${H3LOCAL_APP_OUTPUT:-release/Stud0Gen.app}}"
 mkdir -p "$APP/Contents/"{MacOS,Resources/bin,Resources/Licenses,Frameworks}
 chmod -R u+w "$APP"
 BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
@@ -14,7 +15,7 @@ rm -rf "$APP/Contents/Resources/Stud0Gen.iconset"
 xcrun actool Assets.xcassets --compile "$APP/Contents/Resources" --platform macosx --minimum-deployment-target 26.0 --accent-color AccentColor
 # A source runtime is preferred; the signed H3 release is also a reproducible
 # local source for the unchanged H3 helper and its matching notices.
-LEGACY_APP="${H3LOCAL_LEGACY_APP:-/Applications/H3 Local.app}"
+LEGACY_APP="${STUD0GEN_LEGACY_APP:-${H3LOCAL_LEGACY_APP:-/Applications/H3 Local.app}}"
 if [[ -f "$RUNTIME_ROOT/build/h3-ncnn-vulkan" ]]; then
   cp "$RUNTIME_ROOT/build/h3-ncnn-vulkan" "$APP/Contents/Resources/bin/"
   cp /opt/homebrew/opt/libomp/lib/libomp.dylib "$APP/Contents/Frameworks/"
@@ -27,7 +28,7 @@ if [[ -f "$RUNTIME_ROOT/build/h3-ncnn-vulkan" ]]; then
   cp /opt/homebrew/opt/molten-vk/LICENSE "$APP/Contents/Resources/Licenses/MoltenVK-Apache-2.0.txt"
   cp /opt/homebrew/opt/libomp/LICENSE.TXT "$APP/Contents/Resources/Licenses/LLVM-OpenMP-LICENSE.txt"
 else
-  test -x "$LEGACY_APP/Contents/Resources/bin/h3-ncnn-vulkan" || { echo "Build the H3 runtime or set H3LOCAL_LEGACY_APP to an installed H3 Local app." >&2; exit 1; }
+  test -x "$LEGACY_APP/Contents/Resources/bin/h3-ncnn-vulkan" || { echo "Build the H3 runtime or set STUD0GEN_LEGACY_APP to a compatible installed app." >&2; exit 1; }
   cp "$LEGACY_APP/Contents/Resources/bin/h3-ncnn-vulkan" "$APP/Contents/Resources/bin/"
   cp "$LEGACY_APP/Contents/Frameworks/libomp.dylib" "$APP/Contents/Frameworks/"
   cp -R "$LEGACY_APP/Contents/Resources/Licenses/." "$APP/Contents/Resources/Licenses/"

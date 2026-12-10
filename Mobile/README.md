@@ -9,7 +9,7 @@ The first internal TestFlight release and validation notes are recorded in
 
 ## Build
 
-Keep sibling checkouts of H3Local and Reach (`../../Reach` from this directory).
+Keep sibling checkouts of Stud0Gen and Reach (`../../Reach` from this directory).
 The Reach handoff is `Reach/Docs/Services/Integration.md`. Install Xcode 27.2 and
 XcodeGen, then:
 

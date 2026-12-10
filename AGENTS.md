@@ -1,7 +1,7 @@
 # Stud0Gen project guidance
 
 Stud0Gen is a native SwiftUI Mac workspace for local image and video generation.
-The app is `Sources/H3Local`; shared model/history/control types are `Sources/H3Core`;
+The app is `Sources/Stud0GenApp`; shared model/history/control types are `Sources/H3Core`;
 the JSON helper is `Sources/Stud0GenControl`. Read `docs/agent-control.md` for
 Codex/Claude generation workflows and `docs/save-workflow.md` for delivery.
 

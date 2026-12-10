@@ -134,6 +134,7 @@ import H3Core
         self.scratchReserveBytes = scratchReserveBytes
         resources = suppliedResources ?? Bundle.main.resourceURL ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources")
         manifest = (try? JSONDecoder().decode([ModelFile].self, from: Data(contentsOf: resources.appendingPathComponent("models.json")))) ?? []
+        // Preserve pre-rename configuration as read-only migration input.
         let override = ProcessInfo.processInfo.environment["STUD0GEN_LIBRARY"] ?? ProcessInfo.processInfo.environment["H3LOCAL_LIBRARY"]
         let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let support = applicationSupport.appendingPathComponent("Stud0Gen")

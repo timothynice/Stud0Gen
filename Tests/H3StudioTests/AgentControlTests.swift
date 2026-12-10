@@ -1,6 +1,6 @@
 import XCTest
 import H3Core
-@testable import H3Local
+@testable import Stud0GenApp
 
 final class AgentControlTests: XCTestCase {
     @MainActor func testQueuedRequestUsesNativeGenerationPathAndPersistsItsID() async throws {

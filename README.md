@@ -1,7 +1,7 @@
 # Stud0Gen
 
 A native SwiftUI Mac workspace for local image and video generation, by
-**Timothy Nice**. Built from H3 Local, with the slate, white and yellow Studi0
+**Timothy Nice**. Built with the slate, white and yellow Studi0
 identity, a shared media library and a separate local inference process.
 
 ## Included model recipes
@@ -43,7 +43,7 @@ metadata for community variants; see the engine notes before moving that data.
 
 Prompts, settings, reference inputs, PNG/MP4 outputs, thumbnails and runtime logs
 are saved in `~/Library/Application Support/Stud0Gen/`. On first launch, existing
-H3 Local history and media are copied into the new library; the original library
+Existing history and media are copied into the new library; the original library
 is preserved. Missing external weights are reported rather than downloaded
 silently. H3 has its own resumable download/verification flow with pinned
 revisions and hashes. Deleting a library item moves its folder to macOS Trash.
@@ -91,8 +91,8 @@ handling. `swift build -c release` builds the `Stud0Gen` executable. Internal
 Swift targets retain their H3 names to keep source and test imports stable.
 
 `scripts/build-app.sh` assembles and Developer ID signs the app. It uses a source
-H3 runtime at `H3LOCAL_RUNTIME_ROOT`, or reuses the matching helper, frameworks
-and notices from `/Applications/H3 Local.app`. Set `H3LOCAL_LEGACY_APP` for another
+H3 runtime at `STUD0GEN_RUNTIME_ROOT`, or reuses the matching helper, frameworks
+and notices from `/Applications/H3 Local.app`. Set `STUD0GEN_LEGACY_APP` for another
 location. The signing identity is configured in the script. No credentials are
 stored here. Public release packaging and notarization follow [the save workflow](docs/save-workflow.md).
 

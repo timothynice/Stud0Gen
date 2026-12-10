@@ -1,5 +1,5 @@
 import XCTest
-@testable import H3Local
+@testable import Stud0GenApp
 
 final class ProjectLooksTests: XCTestCase {
     @MainActor func testLookAndReferenceSurviveOriginalRemoval() throws {

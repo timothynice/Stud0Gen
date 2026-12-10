@@ -1,11 +1,11 @@
 import XCTest
 import CryptoKit
 import H3Core
-@testable import H3Local
+@testable import Stud0GenApp
 
 final class StudioTests: XCTestCase {
     @MainActor func fixture(runtime: String = "#!/bin/sh\nexit 7\n") throws -> (Studio, URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("H3LocalTests-\(UUID())")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Stud0GenTests-\(UUID())")
         let resources = root.appendingPathComponent("Resources")
         try FileManager.default.createDirectory(at: resources.appendingPathComponent("bin"), withIntermediateDirectories: true)
         let file: [[String: Any]] = [["path": "marker", "size": 2, "url": "https://example.com/not-used"]]
@@ -14,7 +14,7 @@ final class StudioTests: XCTestCase {
         let executable = resources.appendingPathComponent("bin/h3-ncnn-vulkan")
         try Data(runtime.utf8).write(to: executable)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
-        let preferences = UserDefaults(suiteName: "H3LocalTests.\(UUID())")!
+        let preferences = UserDefaults(suiteName: "Stud0GenTests.\(UUID())")!
         preferences.set(root.path, forKey: "modelRoot"); preferences.set(true, forKey: "licensed")
         let studio = Studio(resources: resources, libraryRoot: root.appendingPathComponent("Library"), preferences: preferences, scratchReserveBytes: 0)
         return (studio, root)

@@ -1,7 +1,7 @@
 import XCTest
 import AppKit
 import H3Core
-@testable import H3Local
+@testable import Stud0GenApp
 
 final class DrawThingsTests: XCTestCase {
     func testArgumentsKeepUntrustedTextAndPathsLiteralAndForceLocalExecution() throws {

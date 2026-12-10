@@ -2,7 +2,7 @@
 
 ## Ownership and scope
 
-The native iPhone/iPad product belongs in H3Local. Reach owns ReachKit and the
+The native iPhone/iPad product belongs in the Stud0Gen repository. Reach owns ReachKit and the
 Mac host's connection, approval, service and transfer implementation. Another
 agent is actively documenting that contract in the Reach repository; consult
 `../Reach/Docs/Services/` before implementing against it. Do not modify Reach's
