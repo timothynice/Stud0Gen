@@ -20,8 +20,9 @@ with tempfile.TemporaryDirectory(prefix='studi0gen-distribution-') as temporary:
     assert info['CFBundleDisplayName'] == 'Studi0Gen'
     assert info['CFBundleVersion'] == sys.argv[2]
     assert info['DTPlatformName'] == 'iphoneos'
-    revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
-    assert info['Stud0GenSourceRevision'] == revision, 'Source revision does not match the release checkout'
+    revision = (release / 'source-revision.txt').read_text().strip()
+    subprocess.run(['git', 'cat-file', '-e', revision + '^{commit}'], check=True)
+    assert info['Studi0GenSourceRevision'] == revision, 'Source revision does not match the release checkout'
     assert info['ITSAppUsesNonExemptEncryption'] is False
     profile = plistlib.loads(subprocess.run(['security', 'cms', '-D', '-i', str(app / 'embedded.mobileprovision')], capture_output=True, check=True).stdout)
     assert not profile.get('ProvisionedDevices') and not profile.get('ProvisionsAllDevices')

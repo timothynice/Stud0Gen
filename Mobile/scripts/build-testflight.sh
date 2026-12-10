@@ -10,13 +10,14 @@ build_number="${STUDIO_BUILD_NUMBER:-$(TZ=America/Denver date +%Y%m%d%H%M%S)}"
 release_dir="$PWD/build/release/$build_number"
 [[ ! -e "$release_dir" ]] || { echo 'This build already has a release directory. Choose a new build number.' >&2; exit 2; }
 mkdir -p "$release_dir"
+git rev-parse HEAD > "$release_dir/source-revision.txt"
 printf '%s\n' "$build_number" > build/release/latest-build.txt
 xcodegen generate --quiet --spec project.yml
 xcodebuild -project Studi0Gen.xcodeproj -scheme Studi0Gen -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$release_dir/Studi0Gen.xcarchive" \
   -derivedDataPath "$PWD/build/Release" -allowProvisioningUpdates \
   -authenticationKeyPath "$key_path" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer" \
-  STUDIO_SOURCE_REVISION="$(git rev-parse HEAD)" CURRENT_PROJECT_VERSION="$build_number" archive > "$release_dir/archive.log" 2>&1
+  STUDIO_SOURCE_REVISION="$(cat "$release_dir/source-revision.txt")" CURRENT_PROJECT_VERSION="$build_number" archive > "$release_dir/archive.log" 2>&1
 cat > "$release_dir/ExportOptions.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
