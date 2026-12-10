@@ -32,3 +32,11 @@ Canonical/social metadata, source/support links, app credits link, trailer end
 card and delivery instructions now use the new addresses. Existing downloadable
 DMG and source archive bytes remain intact. The installed app, historical
 immutable deployment URLs and local checkout path were not changed.
+
+Validation: production deployment `dpl_CRwvBpx1iYBHG35DXs4wBVMZxooS` is Ready.
+Both old website aliases return HTTP 308 for the homepage, privacy page with
+query parameters and both download paths. The redirected DMG/source downloads
+match their existing SHA-256 values. Canonical HTML, privacy, trailer and checksum
+file match the local deployment files. Source/public parity and the site/media
+checker pass. GitHub's old README/issues URLs return HTTP 301 to Stud0Gen,
+and Git access through both repository names resolves to the same main commit.
