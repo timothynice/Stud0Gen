@@ -16,7 +16,7 @@ xcodebuild -project Studi0Gen.xcodeproj -scheme Studi0Gen -configuration Release
   -destination 'generic/platform=iOS' -archivePath "$release_dir/Studi0Gen.xcarchive" \
   -derivedDataPath "$PWD/build/Release" -allowProvisioningUpdates \
   -authenticationKeyPath "$key_path" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer" \
-  INFOPLIST_KEY_Studi0GenSourceRevision="$(git rev-parse HEAD)" CURRENT_PROJECT_VERSION="$build_number" archive > "$release_dir/archive.log" 2>&1
+  STUDIO_SOURCE_REVISION="$(git rev-parse HEAD)" CURRENT_PROJECT_VERSION="$build_number" archive > "$release_dir/archive.log" 2>&1
 cat > "$release_dir/ExportOptions.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

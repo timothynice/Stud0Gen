@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+    <key>Studi0GenSourceRevision</key><string>$(STUDIO_SOURCE_REVISION)</string>
 <key>NSLocalNetworkUsageDescription</key><string>Studi0Gen finds and securely pairs with Reach on your Mac to use your local image and video models.</string>
 <key>NSBonjourServices</key><array><string>_reach._tcp</string></array>
 <key>NSPhotoLibraryAddUsageDescription</key><string>Save images and videos you choose to your photo library.</string>
