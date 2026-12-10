@@ -76,7 +76,7 @@ Trailer editing additionally uses Pillow and FFmpeg on the development machine; 
 
 No telemetry, accounts, uploads or generation credits. Setup downloads the
 engine from GitHub and H3 weights from Hugging Face; generation stays local.
-Credits/license links open in the browser. The marketing website is https://h3-local.vercel.app/.
+Credits/license links open in the browser. The marketing website is https://stud0gen.vercel.app/.
 
 The application is MIT licensed. The separately installed Draw Things engine is
 GPLv3 and is not bundled in the app. Model licenses remain separate; H3 has

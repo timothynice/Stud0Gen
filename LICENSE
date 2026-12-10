@@ -20,6 +20,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-This license applies only to H3 Local's original application code. The runtime,
+This license applies only to Stud0Gen's original application code. The runtime,
 model weights, adapters, media helper, and other third-party components retain
 their own licenses. See Resources/THIRD-PARTY.md and the bundled Licenses folder.

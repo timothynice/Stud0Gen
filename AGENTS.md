@@ -7,8 +7,11 @@ Codex/Claude generation workflows and `docs/save-workflow.md` for delivery.
 
 ## Product naming
 
-Use **Stud0Gen** in UI, prose, documentation and AI prompts. Existing checkout,
-repository and hosting identifiers are infrastructure details, not product names.
+Use **Stud0Gen** in UI, prose, documentation and AI prompts.
+The repository is `timothynice/Stud0Gen` and the website is
+`https://stud0gen.vercel.app`. Keep redirects from the previous addresses;
+never recreate the old repository name or remove the old website alias.
+The existing local checkout path is an infrastructure detail, not a product name.
 Preserve previous settings/library lookup keys only for migration compatibility.
 
 ## Generate through the app

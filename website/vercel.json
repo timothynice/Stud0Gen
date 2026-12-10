@@ -30,5 +30,29 @@
   ],
   "framework": null,
   "outputDirectory": "public",
-  "buildCommand": null
+  "buildCommand": null,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "h3-local.vercel.app"
+        }
+      ],
+      "destination": "https://stud0gen.vercel.app/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "h3-local-timothynices-projects.vercel.app"
+        }
+      ],
+      "destination": "https://stud0gen.vercel.app/:path*",
+      "permanent": true
+    }
+  ]
 }

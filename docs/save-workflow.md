@@ -2,12 +2,14 @@
 
 ## Destinations and policy
 
-- Repository: `timothynice/h3-local`, ordinary integration branch `main`.
+- Repository: `timothynice/Stud0Gen`, ordinary integration branch `main`.
 - macOS arm64 app: `/Applications/Stud0Gen.app`, user library in Application Support
   unless the running process explicitly selects another library. Identify the
   actual `.library.lock` before replacement; back up after graceful shutdown.
-- Public website: existing Vercel project `h3-local`, production alias
-  `https://h3-local.vercel.app`, root `website`, static output `public`.
+- Public website: existing Vercel project `stud0gen`, production alias
+  `https://stud0gen.vercel.app`, root `website`, static output `public`.
+  Preserve the previous website aliases and host redirects in `vercel.json`;
+  see `docs/naming-audit.md`. Do not create a project under the old repository name.
   This project has no linked Git auto-deployment as verified December 3, 2026.
 - Website downloads: `Stud0Gen.dmg`, `Stud0Gen-Sources.zip`, `SHA256SUMS.txt`
   under ignored `website/public/downloads/`. Keep corresponding FFmpeg source

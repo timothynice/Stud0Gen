@@ -574,7 +574,7 @@ struct CreditsView: View {
             credit("MoltenVK · Khronos & contributors", "Vulkan over Metal (Apache 2.0).", "https://github.com/KhronosGroup/MoltenVK")
             credit("FFmpeg · FFmpeg contributors", "This software uses FFmpeg under LGPL v2.1 or later for MP4 previews. Corresponding source and build instructions are included with the download.", "https://ffmpeg.org")
             Text("Also includes LLVM OpenMP, glslang, SPIRV-Tools, SPIRV-Headers, Vulkan-Headers, libvpx, libwebm, Opus, libpng, libjpeg-turbo, libwebp and zlib-ng. Qwen3-VL supplies the model’s text encoder. Full notices preserve the respective authors’ copyrights.").font(Studi0Theme.font(size: 11)).foregroundStyle(.secondary)
-            HStack { Button("All third-party notices") { NSWorkspace.shared.open(studio.resources.appendingPathComponent("Licenses")) }; Button("Source & build instructions") { NSWorkspace.shared.open(URL(string: "https://h3-local.vercel.app/#credits")!) } }
+            HStack { Button("All third-party notices") { NSWorkspace.shared.open(studio.resources.appendingPathComponent("Licenses")) }; Button("Source & build instructions") { NSWorkspace.shared.open(URL(string: "https://stud0gen.vercel.app/#credits")!) } }
         }.padding(30).frame(width: 700).background(Studi0Theme.background).font(Studi0Theme.font(size: 12)).tint(accent).buttonStyle(Studi0ButtonStyle())
     }
     func credit(_ title: String, _ detail: String, _ url: String) -> some View { VStack(alignment: .leading, spacing: 4) { Link(title + " ↗", destination: URL(string: url)! ).font(Studi0Theme.font(size: 13, weight: .medium)); Text(detail).font(Studi0Theme.font(size: 11)).foregroundStyle(.secondary) } }

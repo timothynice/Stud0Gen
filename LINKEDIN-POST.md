@@ -18,7 +18,7 @@ The attached 15-second trailer is a quick tour, edited for presentation rather t
 
 Huge credit to the Draw Things team, Black Forest Labs, Stability AI, Baidu, the Wan team, Lightricks, MiniMax, nihui, the pi-H3 collaborators, and the many inference and media-library contributors. They built the models and engines; I built the native Mac workspace and integration.
 
-Download, setup, examples and source: https://h3-local.vercel.app/
+Download, setup, examples and source: https://stud0gen.vercel.app/
 
 Apple silicon, macOS 26+. Memory and storage needs depend on the model. H3 specifically requires 48 GB+ unified memory, about 128 GB of weights and additional scratch space.
 

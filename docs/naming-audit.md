@@ -12,8 +12,23 @@ an older installed-app fallback are retained solely for compatibility. Removing
 those read paths could lose existing model locations/history or break builds.
 They are not current product names and are not presented as branding.
 
-Repository and hosting URLs retain their established infrastructure identifiers;
-this cleanup does not move repositories, rename local checkouts, change live
-hosting projects, rewrite Git history, replace installed apps or repackage old
-release archives. Reach's public site, guides, AI prompts and release notes were
-updated separately to refer to the Stud0Gen repository.
+## Repository and website rename — December 10, 2026
+
+The existing GitHub repository was renamed in place to
+<https://github.com/timothynice/Stud0Gen>, preserving its repository ID, history,
+issues and GitHub redirects from `timothynice/h3-local`. The local origin now
+uses the new URL. Never recreate the old repository name: doing so would replace
+GitHub's redirects.
+
+The existing Vercel project was renamed in place to `stud0gen` (project ID
+`prj_DXanF5jQHMKiY8BXhnubEtTr9CGn`). The canonical website is
+<https://stud0gen.vercel.app>. Keep the old `h3-local.vercel.app` and
+`h3-local-timothynices-projects.vercel.app` aliases attached to production.
+Host-specific permanent redirects in `website/vercel.json` send their pages,
+assets and download paths to the canonical host, preserving query parameters.
+Do not remove those aliases during future deployments.
+
+Canonical/social metadata, source/support links, app credits link, trailer end
+card and delivery instructions now use the new addresses. Existing downloadable
+DMG and source archive bytes remain intact. The installed app, historical
+immutable deployment URLs and local checkout path were not changed.

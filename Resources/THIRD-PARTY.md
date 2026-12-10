@@ -1,4 +1,4 @@
-# H3 Local — acknowledgments and third-party software
+# Stud0Gen — acknowledgments and third-party software
 
 Native application and integration by Timothy Nice. This independent project is
 not affiliated with or endorsed by MiniMax, Tencent, Khronos, Apple, or the
@@ -12,9 +12,9 @@ authors of pi-H3.
 - LLVM OpenMP — https://openmp.llvm.org — Apache 2.0 with LLVM exceptions and additional upstream notices.
 - libvpx, libwebm (Google), Opus (Xiph.Org contributors), libpng, libjpeg-turbo, libwebp and zlib-ng — full copyright, patent and license notices in Licenses/.
 - Qwen3-VL by the Qwen team — https://github.com/QwenLM/Qwen3-VL — Apache 2.0; used in the separately downloaded text encoder.
-- FFmpeg 8.0.1 — https://ffmpeg.org — LGPL v2.1 or later. This software uses FFmpeg under LGPL v2.1 or later, invoked as a separate executable, without GPL or nonfree components. The exact unmodified source archive and configure/build script are included in this app's Resources and in the source download. You may modify or replace this helper under its license. H3 Local imposes no restriction on reverse engineering for debugging modifications to LGPL components. No FFmpeg code is linked into the Swift app. MP4 encoding uses Apple's VideoToolbox and FFmpeg's AAC encoder.
+- FFmpeg 8.0.1 — https://ffmpeg.org — LGPL v2.1 or later. This software uses FFmpeg under LGPL v2.1 or later, invoked as a separate executable, without GPL or nonfree components. The exact unmodified source archive and configure/build script are included in this app's Resources and in the source download. You may modify or replace this helper under its license. Stud0Gen imposes no restriction on reverse engineering for debugging modifications to LGPL components. No FFmpeg code is linked into the Swift app. MP4 encoding uses Apple's VideoToolbox and FFmpeg's AAC encoder.
 
-H3 Local's app code is MIT licensed. Third-party code and model authors retain
+Stud0Gen's app code is MIT licensed. Third-party code and model authors retain
 ownership of their work. See each complete notice in Licenses/. Models are
 downloaded directly from their upstream publishers, with pinned revisions and
 SHA-256 checks for LFS weight files.

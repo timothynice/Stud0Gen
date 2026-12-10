@@ -31,7 +31,7 @@ def main():
  clips.append(enc(['-i',a.video,'-i',motion_title],f'[0:v]setpts={3/duration}*(PTS-STARTPTS),fps=30,tpad=stop_mode=clone:stop_duration=0.1,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080[b];[b][1:v]overlay=0:0[v]',3,'03-motion'))
  ui=card('ui-title',[('YOUR STUDIO.',24,90,225,YELLOW,False),('Images.\nVideo.\nAll local.',52,90,310,'white',True),('READY FOR AGENTS',19,90,666,YELLOW,False),('Codex + Claude\nQueue. Create. Collect.',23,90,715,'white',False)],SLATE)
  clips.append(enc(['-loop',1,'-framerate',30,'-i',ui,'-loop',1,'-framerate',30,'-i',a.screenshot],'[1:v]crop=iw:ih-48:0:48,scale=1390:910:force_original_aspect_ratio=decrease[ui];[0:v][ui]overlay=x=500:y=(H-h)/2[v]',4,'04-workspace'))
- end=card('end',[('Stud0Gen',100,260,222,'white',True),('Make room for your next idea.',50,100,440,'white',False),('h3-local.vercel.app',32,100,580,YELLOW,False),('By Timothy Nice / A Studi0 app',22,100,886,'white',False)],SLATE,(100,230,116))
+ end=card('end',[('Stud0Gen',100,260,222,'white',True),('Make room for your next idea.',50,100,440,'white',False),('stud0gen.vercel.app',32,100,580,YELLOW,False),('By Timothy Nice / A Studi0 app',22,100,886,'white',False)],SLATE,(100,230,116))
  clips.append(enc(['-loop',1,'-framerate',30,'-i',end],'[0:v]fade=t=out:st=2.15:d=0.35[v]',2.5,'05-end'))
  playlist=work/'segments.txt';playlist.write_text(''.join("file '"+str(c.resolve())+"'\n" for c in clips))
  visual=work/'visual.mp4';run(['-f','concat','-safe',0,'-i',playlist,'-c','copy',visual])

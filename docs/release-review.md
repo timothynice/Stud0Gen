@@ -1,7 +1,7 @@
 # Full review — Stud0Gen 2.1.0 (build 4)
 
 Review date: December 3, 2026. Scope covers the entire batch since the last
-committed H3 Local 1.0.0 review: Stud0Gen branding, six-model image/video
+committed original 1.0.0 review: Stud0Gen branding, six-model image/video
 integration, local agent controls, trailer, website and marketing refresh.
 
 ## Shipping matrix
@@ -9,7 +9,7 @@ integration, local agent controls, trailer, website and marketing refresh.
 | Platform | Validation | Artifact | Destination |
 | --- | --- | --- | --- |
 | macOS arm64 / macOS 26+ | Full Swift suite, MCP protocol, native UI/library continuity, real local agent workflow | Developer ID signed/notarized app and DMG with corresponding source | `/Applications/Stud0Gen.app`; existing website downloads |
-| Static website | Source/public parity, links/media, desktop/mobile browser review | `website/public` | Existing Vercel `h3-local` production project |
+| Static website | Source/public parity, links/media, desktop/mobile browser review | `website/public` | Existing Vercel `stud0gen` production project |
 
 No phone target or TestFlight destination exists. No new GitHub release or
 LinkedIn publication is part of delivery; the LinkedIn launch text is a draft.
@@ -75,7 +75,7 @@ installation. Trailer validation used a separate durable task library.
 The final notarized app was installed and launched normally, without a test
 library environment override. Its process holds the original profile lock; all
 three original IDs and the saved output remain. Strict nested signature and
-Gatekeeper assessment pass. The unrelated H3 Local app was left alone.
+Gatekeeper assessment pass. The unrelated previous-version app was left alone.
 
 Installed the `~/.local/bin/stud0gen` shortcut. Registered the stable bundled
 stdio adapter with Codex (`stud0gen`), Claude Code (`stud0gen-local`) and Claude
@@ -99,7 +99,7 @@ new tools; optional Claude project MCP approval remains the client's normal flow
   ZIP comes from the committed source plus exact FFmpeg source archive.
 - Production deployment: `dpl_6qEu7CcvFBameKVTXsVexR33Cnbd`, Ready,
   <https://h3-local-ncuvnk23j-timothynices-projects.vercel.app>, aliased to
-  <https://h3-local.vercel.app>.
+  the previous website alias (now redirected to <https://stud0gen.vercel.app>).
 - Downloaded production HTML, privacy, CSS, screenshot, fresh FLUX image,
   trailer, DMG, source ZIP and checksum file all match local SHA-256 values.
   HTTPS checks used the system trust store; Python's independent local CA
