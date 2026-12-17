@@ -28,6 +28,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: design.timothynice.stud0gen.ios
         TARGETED_DEVICE_FAMILY: '1,2'
         INFOPLIST_FILE: Info.plist
+        CODE_SIGN_ENTITLEMENTS: PhonePairing.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SUPPORTS_MACCATALYST: NO
         INFOPLIST_KEY_CFBundleDisplayName: Studi0Gen

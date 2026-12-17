@@ -76,6 +76,64 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertNil(files.load([UUID].self, name: "removed-jobs.json", hostID: "other"))
         try files.removeCopies(hostID: "first", job: record)
     }
+    #if targetEnvironment(simulator)
+    @MainActor func testExistingReachPairingConnectsWithoutAnotherCode() async throws {
+        try XCTSkipUnless(try ReachPhonePairing.savedMacs().isEmpty, "Requires an isolated simulator without saved Reach pairing.")
+        let prefs = UserDefaults.standard
+        let keys = ["lastWorkspaceHost", "lastWorkspaceName", "workspaceManualDisconnect", "mobileDraft"]
+        let previous = keys.map { ($0, prefs.object(forKey: $0)) }
+        keys.forEach { prefs.removeObject(forKey: $0) }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let namespace = "design.timothynice.stud0gen.test.\(UUID())"
+        let host = ReachPeer(role: .host, name: namespace, storageNamespace: namespace + ".mac")
+        let reach = ReachPeer(role: .client, name: "Reach test phone", storageNamespace: namespace + ".phone")
+        let studio = WorkspaceStore(root: root)
+        defer {
+            studio.background(); studio.peer.stopBrowsing()
+            reach.disconnect(); host.stopHosting()
+            try? reach.publishPhonePairing([])
+            try? reach.forgetTrustedDevices(); try? host.forgetTrustedDevices()
+            try? FileManager.default.removeItem(at: root)
+            previous.forEach { prefs.set($0.1, forKey: $0.0) }
+        }
+
+        host.startHosting()
+        try await waitForPairing("fixture host starts") { host.listeningPort != nil }
+        reach.connect(host: "127.0.0.1", port: try XCTUnwrap(host.listeningPort))
+        try await waitForPairing("initial Reach pairing prompts both devices") { host.requiresApproval && reach.requiresApproval }
+        XCTAssertEqual(host.pairingCode, reach.pairingCode)
+        host.approvePairing(); reach.approvePairing()
+        try await waitForPairing("Reach establishes desktop trust") { host.connected && reach.connected }
+        let phoneIdentity = try XCTUnwrap(host.remoteIdentity)
+        let mac = SavedMac(identity: try XCTUnwrap(reach.remoteIdentity), name: "Paired Mac")
+        try reach.publishPhonePairing([mac])
+        reach.disconnect()
+        try await waitForPairing("Reach frees the host connection") { !host.hasActiveTransport }
+
+        studio.activate()
+        XCTAssertEqual(studio.savedMacs.map(\.id), [mac.id])
+        XCTAssertTrue(studio.peer.reuseReachPhonePairing)
+        try await waitForPairing("Stud0Gen reconnects to the saved Mac") { studio.connected }
+        XCTAssertEqual(host.remoteIdentity, phoneIdentity)
+        XCTAssertTrue(host.reusedDesktopPairing)
+        XCTAssertTrue(host.remoteServiceOnly)
+        XCTAssertFalse(host.supportsDesktopControl)
+        XCTAssertFalse(studio.peer.requiresApproval)
+
+        studio.disconnect()
+        studio.activate()
+        XCTAssertFalse(studio.peer.hasActiveTransport, "An explicit disconnect must suppress auto reconnect.")
+        try reach.publishPhonePairing([])
+        studio.activate()
+        XCTAssertTrue(studio.savedMacs.isEmpty, "An unpaired Mac must disappear on return to the app.")
+    }
+
+    @MainActor private func waitForPairing(_ detail: String, until condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(15)
+        while !condition(), Date() < deadline { try await Task.sleep(for: .milliseconds(100)) }
+        if !condition() { throw NSError(domain: "Shared pairing integration", code: 1, userInfo: [NSLocalizedDescriptionKey: detail]) }
+    }
+    #endif
     private func validDraft() -> GenerationDraft {
         var draft = GenerationDraft(); draft.modelID = "flux2-klein"; draft.prompt = "A glass sculpture"; draft.width = 512; draft.height = 512
         return draft

@@ -107,8 +107,8 @@ final class WorkspaceUITests: XCTestCase {
         app.navigationBars.buttons["Done"].tap()
         app.tabBars.buttons["Library"].tap(); capture(app, "library-live")
         app.tabBars.buttons["Studio"].tap(); capture(app, "studio-live")
-        // Relaunch without fixture connection hooks: the saved Mac must reconnect itself.
-        app.terminate(); app.launchArguments = []; app.launchEnvironment = [:]; app.launch()
+        // Keep the fixture identity but drop the direct-port override to verify discovery and reconnect.
+        app.terminate(); app.launchEnvironment = [:]; app.launch()
         let connected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Mac connected'"), object: app.buttons["connection-button"])
         XCTAssertEqual(XCTWaiter.wait(for: [connected], timeout: 45), .completed)
         app.tabBars.buttons["Library"].tap()

@@ -120,8 +120,9 @@ launches retain the user's configured model folder.
 ## iPhone and iPad companion
 
 The native companion is available through the existing private TestFlight group;
-it is not a public App Store release. Pair with Reach on your awake Mac and approve
-generation/file-transfer access. The phone reconnects to the saved Mac at launch
+it is not a public App Store release. Pair the iPhone or iPad with your Mac in Reach,
+then disconnect the remote desktop session and open Stud0Gen. The companion
+reuses that verified pairing and reconnects to the saved Mac at launch
 and while active, using LAN or an already configured private relay. Explicit
 disconnect stays respected. iOS suspension closes the connection; reopening
 restores it when possible, while generation continues on the Mac.

@@ -22,11 +22,12 @@ Build the Studi0Gen scheme. Baseline: iOS/iPadOS 17. Bundle identity:
 `design.timothynice.stud0gen.ios`, team `B7VLZJMQAL`. The old Stud0GenPhone target
 in Reach is a test harness and must not be uploaded as the product.
 
-The Mac must run the services-capable Reach release and have Studi0Gen installed,
-with local models/engine configured. Pair this app independently, compare codes,
-and approve its service scopes in the Mac Reach panel. Only one phone/app can
-connect to a Reach host at a time; disconnect Reach mobile before switching.
-Optional away-from-home access uses the Mac's configured private relay invitation.
+Use a Reach build that supports shared phone pairing on both devices. Pair your
+Mac in Reach on the phone; if it’s already paired, open Reach once to publish the
+saved pairing. Disconnect the remote desktop session before opening Studi0Gen.
+It uses Reach’s verified Mac identity and saved LAN or relay routes, with
+generation and file access handled by Reach on the Mac. Manage pairing and relay
+settings in Reach.
 
 ## Workspace
 
@@ -40,8 +41,8 @@ Optional away-from-home access uses the Mac's configured private relay invitatio
   zoom, video playback, reuse settings, system sharing and explicit Save to Photos.
   This is not the full desktop library. Undownloaded originals show an honest
   placeholder; the current protocol does not offer remote thumbnails.
-- Connection: saved identities, discovery, code comparison, Mac-side access,
-  invitation import, automatic reconnect, explicit disconnect and forget. The last
+- Connection: shared Reach pairing, Mac-side access, automatic reconnect and
+  explicit disconnect. The last
   saved Mac reconnects at launch and on return to the foreground, with capped
   backoff while unavailable. Explicit disconnect stays respected across launches.
   iOS suspension closes the transport; jobs continue on the Mac.

@@ -4,10 +4,6 @@ import ReachKit
 struct ConnectionView: View {
     @EnvironmentObject private var store: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
-    @State private var invitation = ""
-    @State private var showInvitation = false
-    @State private var confirmForget = false
-    @State private var importError: String?
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -23,7 +19,7 @@ struct ConnectionView: View {
                             StudioCard {
                                 VStack(alignment: .leading, spacing: 12) {
                                     Label(store.hostName, systemImage: "checkmark.shield").font(StudioTheme.font(17, weight: .semibold)).foregroundStyle(StudioTheme.yellow)
-                                    Text(store.authorized ? "Connected for generation and file transfer. Desktop control stays in Reach." : "Open Reach’s panel on your Mac and approve Studi0Gen access. Then check access here.")
+                                    Text(store.authorized ? "Connected for generation and file transfer. Desktop control stays in Reach." : "Enable Studi0Gen access for paired phones in Reach on your Mac, then check access here.")
                                         .font(StudioTheme.font(12)).foregroundStyle(StudioTheme.muted)
                                     if !store.authorized { Button("Check access") { Task { await store.refresh() } }.buttonStyle(StudioAction(primary: true)).disabled(store.busy) }
                                     Button("Disconnect") { store.disconnect() }.font(StudioTheme.font(12))
@@ -38,40 +34,17 @@ struct ConnectionView: View {
                                 deviceButton(mac.name, detail: mac.relay == nil ? "Nearby access" : "Nearby & remote access") { store.connect(mac) }
                             }
                         }
-                        SectionCaption(title: "Nearby")
-                        if store.nearby.isEmpty {
-                            Text("Looking for Macs running Reach…").font(StudioTheme.font(12)).foregroundStyle(StudioTheme.muted)
-                        }
-                        ForEach(store.nearby) { host in deviceButton(host.name, detail: "Tap to pair securely") { store.connect(host) } }
-                        Button { showInvitation.toggle() } label: { Label("Add a Mac by invitation", systemImage: "link") }.font(StudioTheme.font(13)).frame(minHeight: 44)
-                        if showInvitation {
-                            StudioCard {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    Text("Copy a private Remote Access invitation from Reach on your Mac. Keep it private.").font(StudioTheme.font(12)).foregroundStyle(StudioTheme.muted)
-                                    SecureField("Private Reach invitation", text: $invitation).textInputAutocapitalization(.never).autocorrectionDisabled().font(StudioTheme.font(12))
-                                    PasteButton(payloadType: String.self) { values in invitation = values.first ?? "" }.labelStyle(.titleOnly)
-                                    if let importError { Text(importError).font(StudioTheme.font(11)).foregroundStyle(.red) }
-                                    Button("Connect securely") {
-                                        do { try store.connectInvitation(invitation); invitation = ""; importError = nil }
-                                        catch { importError = error.localizedDescription }
-                                    }.buttonStyle(StudioAction(primary: true)).disabled(invitation.isEmpty)
-                                }
-                            }
-                        }
                         StudioCard {
                             VStack(alignment: .leading, spacing: 12) {
-                                SectionCaption(title: "Before you connect")
-                                setupStep("1", "Open Reach and Studi0Gen on your Mac.")
-                                setupStep("2", "For first nearby pairing, use the same Wi-Fi and compare the codes on both devices.")
-                                setupStep("3", "Approve generation access in Reach. Keep your Mac awake while you create.")
-                                Text("Reach currently accepts one client at a time. Disconnect Reach on your phone before connecting this app.").font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
+                                SectionCaption(title: "Connect with Reach")
+                                setupStep("1", "Pair your Mac in Reach on this device. If it’s already paired, open Reach once to share the connection.")
+                                setupStep("2", "Disconnect Reach’s remote desktop session on this device, then return here and select your Mac.")
+                                Text("To remove a saved pairing, manage devices in Reach. Generation runs on your Mac.")
+                                    .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
                             }
                         }
                         Label("End-to-end encrypted · Inference stays on your Mac", systemImage: "lock.shield").font(StudioTheme.font(10)).foregroundStyle(StudioTheme.muted)
                         if let notice = store.notice { Text(notice).font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted) }
-                        if !store.savedMacs.isEmpty {
-                            Button("Forget paired Macs", role: .destructive) { confirmForget = true }.font(StudioTheme.font(12)).frame(minHeight: 44)
-                        }
                         DisclosureGroup("Acknowledgments") {
                             Text((try? String(contentsOf: Bundle.main.url(forResource: "ReachKit-LICENSE", withExtension: "txt") ?? URL(fileURLWithPath: "/missing"))) ?? "ReachKit is MIT licensed. Poppins is licensed under the SIL Open Font License.")
                                 .font(StudioTheme.font(10)).foregroundStyle(StudioTheme.muted)
@@ -83,9 +56,6 @@ struct ConnectionView: View {
                 }.padding(24).frame(maxWidth: 650).frame(maxWidth: .infinity)
             }.background(StudioTheme.background).navigationTitle("Mac connection").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.disabled(store.peer.requiresApproval) } }
-                .confirmationDialog("Forget all paired Macs?", isPresented: $confirmForget, titleVisibility: .visible) {
-                    Button("Forget paired Macs", role: .destructive) { store.forgetDevices() }
-                } message: { Text("Disconnects this app and removes its saved trust and invitations. Downloaded files stay on this device. Revoke this phone’s access in Reach on your Mac too.") }
         }.preferredColorScheme(.dark).interactiveDismissDisabled(store.peer.requiresApproval)
     }
     private func deviceButton(_ name: String, detail: String, action: @escaping () -> Void) -> some View {

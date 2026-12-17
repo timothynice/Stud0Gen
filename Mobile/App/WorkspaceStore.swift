@@ -9,7 +9,10 @@ final class WorkspaceStore: ObservableObject {
     let connection: ReachServiceConnection
     let transfers: ReachServiceTransfers
     let files: WorkspaceFiles
+    #if DEBUG
     private let destinations = SavedMacStore(namespace: "design.timothynice.studi0gen.mobile.macs")
+    private let independentReview = CommandLine.arguments.contains("--integration-review")
+    #endif
     private let connector = ReachAutoConnector()
     private var observation: AnyCancellable?
     #if DEBUG
@@ -26,7 +29,7 @@ final class WorkspaceStore: ObservableObject {
     private var initialRelay: ReachRelayConfiguration?
     private var selectedMac: SavedMac?
     private var retryCount = 0
-    @Published var savedMacs: [SavedMac] = []
+    @Published private(set) var savedMacs: [SavedMac] = []
     @Published private(set) var hostID: String?
     @Published private(set) var hostName = "Your Mac"
     @Published private(set) var models: [ReachRemoteModel] = []
@@ -47,17 +50,21 @@ final class WorkspaceStore: ObservableObject {
     var model: ReachRemoteModel? { models.first { $0.id == draft.modelID && $0.mediaKind.lowercased() == draft.kind } }
     var activeJobs: [MobileJob] { jobs.filter { $0.active } }
     var completedJobs: [MobileJob] { jobs.filter { $0.hasResult } }
-    var nearby: [DiscoveredHost] { peer.discoveredHosts.filter { host in !savedMacs.contains { $0.id == host.identityID } } }
     var stateText: String { connected ? (authorized ? "Mac connected" : "Approve access on Mac") : peer.state }
 
     init(root: URL? = nil) {
         files = WorkspaceFiles(root: root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Studi0Gen/Workspace", isDirectory: true))
         peer = ReachPeer(role: .client, name: "Studi0Gen · \(UIDevice.current.name)", storageNamespace: "design.timothynice.studi0gen.mobile.identity")
         peer.serviceOnly = true
+        #if DEBUG
+        peer.reuseReachPhonePairing = !independentReview
+        #else
+        peer.reuseReachPhonePairing = true
+        #endif
         connection = ReachServiceConnection(peer: peer)
         transfers = ReachServiceTransfers(connection: connection)
         draft = UserDefaults.standard.data(forKey: "mobileDraft").flatMap { try? JSONDecoder().decode(GenerationDraft.self, from: $0) } ?? GenerationDraft()
-        savedMacs = destinations.load()
+        reloadMacs()
         if let last = UserDefaults.standard.string(forKey: "lastWorkspaceHost"), last.count == 64, last.allSatisfy({ $0.isHexDigit }) {
             let mac = savedMacs.first { $0.id == last }
             hostID = last; hostName = mac?.name ?? UserDefaults.standard.string(forKey: "lastWorkspaceName") ?? "Your Mac"; selectedMac = mac
@@ -65,7 +72,7 @@ final class WorkspaceStore: ObservableObject {
             let removed = Set(files.load([UUID].self, name: "removed-jobs.json", hostID: last) ?? [])
             jobs.removeAll { removed.contains($0.id) }
         }
-        wantsConnection = selectedMac != nil && !UserDefaults.standard.bool(forKey: "workspaceManualDisconnect")
+        restoreSelection()
         #if DEBUG
         if CommandLine.arguments.contains("--integration-review") {
             reviewObservation = peer.$pairingCode.sink { code in
@@ -92,21 +99,49 @@ final class WorkspaceStore: ObservableObject {
             switch message {
             case .serviceResponse(let response): self.connection.receive(response)
             case .connectionProfile(let relay):
-                guard var mac = self.selectedMac, self.peer.connected, mac.identity == self.peer.remoteIdentity else { return }
+                #if DEBUG
+                guard self.independentReview, var mac = self.selectedMac, self.peer.connected,
+                      mac.identity == self.peer.remoteIdentity else { return }
                 mac.relay = relay; self.remember(mac)
+                #endif
             default: break
             }
         }
     }
-    func activate() {
-        foreground = true; peer.browse()
+    private func reloadMacs() {
         #if DEBUG
-        if CommandLine.arguments.contains("--integration-review"), !wantsConnection,
+        if independentReview { savedMacs = destinations.load(); return }
+        #endif
+        do { savedMacs = try ReachPhonePairing.savedMacs() }
+        catch {
+            savedMacs = []
+            notice = "Couldn’t read the saved pairing. Open Reach on this device and try again."
+        }
+    }
+    private func restoreSelection() {
+        let last = UserDefaults.standard.string(forKey: "lastWorkspaceHost")
+        let prior = selectedMac?.id ?? last
+        selectedMac = savedMacs.first { $0.id == prior } ?? (savedMacs.count == 1 ? savedMacs.first : nil)
+        wantsConnection = selectedMac != nil && !UserDefaults.standard.bool(forKey: "workspaceManualDisconnect")
+    }
+    func activate() {
+        foreground = true
+        reloadMacs()
+        if peer.reuseReachPhonePairing, let current = selectedMac,
+           !savedMacs.contains(where: { $0.id == current.id }) {
+            wantsConnection = false
+            retryTask?.cancel(); retryTask = nil; connector.cancel(); peer.disconnect()
+            selectedMac = nil
+        }
+        restoreSelection()
+        peer.browse()
+        #if DEBUG
+        if independentReview, !wantsConnection,
            let text = ProcessInfo.processInfo.environment["STUDIO_REVIEW_PORT"], let port = UInt16(text) {
             prepare(); peer.connect(host: "127.0.0.1", port: port); startPolling(); return
         }
         #endif
-        if wantsConnection, let mac = selectedMac, !connected { connect(mac) }
+        if wantsConnection, let mac = selectedMac, !peer.hasActiveTransport { connect(mac) }
         startPolling()
     }
     func background() {
@@ -114,7 +149,10 @@ final class WorkspaceStore: ObservableObject {
         peer.disconnect()
     }
     func connect(_ mac: SavedMac) {
-        prepare(); attemptConnection(mac)
+        // Use the current route from the shared record rather than a stale UI selection.
+        reloadMacs()
+        guard let saved = savedMacs.first(where: { $0.id == mac.id }) else { return }
+        prepare(); attemptConnection(saved)
     }
     private func attemptConnection(_ mac: SavedMac) {
         selectedMac = mac; initialRelay = mac.relay; hostName = mac.name
@@ -122,24 +160,6 @@ final class WorkspaceStore: ObservableObject {
         connector.start(local: local.map { host in { [weak self] in self?.peer.connect(to: host, expectedIdentity: mac.identity) } },
             relay: mac.relay.map { relay in { [weak self] in self?.peer.connectRelay(url: relay.url, room: relay.room, expectedIdentity: mac.identity) } })
         if local == nil && mac.relay == nil { notice = "This Mac isn’t nearby. Open Reach on your Mac and configure Remote Access for use away from home."; scheduleRetry() }
-    }
-    func connect(_ host: DiscoveredHost) {
-        if let mac = savedMacs.first(where: { $0.id == host.identityID }) { connect(mac); return }
-        prepare(); selectedMac = nil; initialRelay = nil; hostName = host.name
-        peer.connect(to: host)
-    }
-    func connectInvitation(_ invitation: String) throws {
-        var endpoint = "", room = ""
-        let text = invitation.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let parts = URLComponents(string: text), parts.scheme == "reach", parts.host == "relay" {
-            endpoint = parts.queryItems?.first { $0.name == "url" }?.value ?? ""
-            room = parts.queryItems?.first { $0.name == "room" }?.value ?? ""
-        } else if let index = text.lastIndex(of: "#") { endpoint = String(text[..<index]); room = String(text[text.index(after: index)...]) }
-        guard let url = URL(string: endpoint), let relay = try? ReachRelayConfiguration(url: url, room: room), relay.isValid else {
-            throw WorkspaceError.message("Paste a complete private invitation copied from Reach on your Mac.")
-        }
-        prepare(); selectedMac = nil; initialRelay = relay
-        peer.connectRelay(url: relay.url, room: relay.room)
     }
     private func prepare() {
         wantsConnection = false; connector.cancel(); retryTask?.cancel(); retryTask = nil; peer.disconnect()
@@ -162,12 +182,16 @@ final class WorkspaceStore: ObservableObject {
         jobs = files.load([MobileJob].self, name: "jobs.json", hostID: mac.id) ?? []
         let removed = Set(files.load([UUID].self, name: "removed-jobs.json", hostID: mac.id) ?? [])
         jobs.removeAll { removed.contains($0.id) }
-        models = []; error = nil
+        models = []; error = nil; notice = nil
         Task { await refresh() }; startPolling()
     }
     private func remember(_ mac: SavedMac) {
-        do { try destinations.save(mac); selectedMac = mac; savedMacs = destinations.load() }
+        selectedMac = mac
+        #if DEBUG
+        guard independentReview else { return }
+        do { try destinations.save(mac); reloadMacs() }
         catch { self.error = "Couldn’t save this Mac securely. \(error.localizedDescription)" }
+        #endif
     }
     private func disconnected() {
         sessionID = UUID(); refreshID = nil; connection.disconnected(); operationID = nil
@@ -182,17 +206,14 @@ final class WorkspaceStore: ObservableObject {
             do { try await Task.sleep(for: .seconds(Double(min(30, 1 << attempt)))) } catch { return }
             guard let self else { return }; self.retryTask = nil
             guard self.wantsConnection, self.foreground, !self.connected, let mac = self.selectedMac else { return }
+            self.reloadMacs()
+            guard let current = self.savedMacs.first(where: { $0.id == mac.id }) else {
+                self.wantsConnection = false; self.selectedMac = nil
+                return
+            }
             self.connector.cancel()
-            self.attemptConnection(mac)
+            self.attemptConnection(current)
         }
-    }
-    func forgetDevices() {
-        disconnect()
-        do {
-            try peer.forgetTrustedDevices(); try destinations.clear()
-            savedMacs = []; selectedMac = nil; models = []
-            // Keep the last local workspace readable; forgetting trust does not delete downloaded results.
-        } catch { self.error = "Device access may still be saved. \(error.localizedDescription)" }
     }
     private func startPolling() {
         pollTask?.cancel()

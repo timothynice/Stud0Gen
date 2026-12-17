@@ -14,6 +14,8 @@ with tempfile.TemporaryDirectory(prefix='studi0gen-distribution-') as temporary:
     app, = (root / 'Payload').glob('*.app')
     subprocess.run(['codesign', '--verify', '--deep', '--strict', str(app)], check=True)
     signed = plistlib.loads(subprocess.run(['codesign', '-d', '--entitlements', '-', '--xml', str(app)], capture_output=True, check=True).stdout)
+    pairing_group = 'B7VLZJMQAL.design.timothynice.reach.pairing'
+    assert pairing_group in signed.get('keychain-access-groups', []), 'Reach pairing group missing from app signature'
     assert signed.get('get-task-allow') is False
     assert signed['application-identifier'] == 'B7VLZJMQAL.design.timothynice.stud0gen.ios'
     info = plistlib.loads((app / 'Info.plist').read_bytes())
@@ -28,6 +30,8 @@ with tempfile.TemporaryDirectory(prefix='studi0gen-distribution-') as temporary:
     assert not profile.get('ProvisionedDevices') and not profile.get('ProvisionsAllDevices')
     assert profile['Entitlements'].get('get-task-allow') is False
     assert profile['TeamIdentifier'] == ['B7VLZJMQAL']
+    assert any(item in {pairing_group, 'B7VLZJMQAL.*'}
+               for item in profile['Entitlements'].get('keychain-access-groups', [])), 'Profile does not allow shared Reach pairing'
     manifest = plistlib.loads((app / 'PrivacyInfo.xcprivacy').read_bytes())
     reasons = {item['NSPrivacyAccessedAPIType']: item['NSPrivacyAccessedAPITypeReasons'] for item in manifest['NSPrivacyAccessedAPITypes']}
     assert 'CA92.1' in reasons['NSPrivacyAccessedAPICategoryUserDefaults']
