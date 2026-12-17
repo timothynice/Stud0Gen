@@ -18,12 +18,14 @@ public struct ControlRequest: Codable, Identifiable, Equatable {
     public var guidance: Double?
     public var seed: UInt32?
     public var inputImage: String?
+    public var inputVideo: String?
+    public var extendSeconds: Int?
     public var mode: String?
-    public init(id: UUID = UUID(), action: ControlAction = .generate, targetID: UUID? = nil, modelID: String = "sdxl", prompt: String = "", negativePrompt: String = "", width: Int? = nil, height: Int? = nil, frames: Int? = nil, steps: Int? = nil, guidance: Double? = nil, seed: UInt32? = nil, inputImage: String? = nil, mode: String? = nil) {
+    public init(id: UUID = UUID(), action: ControlAction = .generate, targetID: UUID? = nil, modelID: String = "sdxl", prompt: String = "", negativePrompt: String = "", width: Int? = nil, height: Int? = nil, frames: Int? = nil, steps: Int? = nil, guidance: Double? = nil, seed: UInt32? = nil, inputImage: String? = nil, inputVideo: String? = nil, extendSeconds: Int? = nil, mode: String? = nil) {
         self.id = id; self.action = action; self.targetID = targetID; self.modelID = modelID; self.prompt = prompt; self.negativePrompt = negativePrompt
-        self.width = width; self.height = height; self.frames = frames; self.steps = steps; self.guidance = guidance; self.seed = seed; self.inputImage = inputImage; self.mode = mode
+        self.width = width; self.height = height; self.frames = frames; self.steps = steps; self.guidance = guidance; self.seed = seed; self.inputImage = inputImage; self.inputVideo = inputVideo; self.extendSeconds = extendSeconds; self.mode = mode
     }
-    private enum CodingKeys: String, CodingKey { case id, action, targetID, modelID, prompt, negativePrompt, width, height, frames, steps, guidance, seed, inputImage, mode }
+    private enum CodingKeys: String, CodingKey { case id, action, targetID, modelID, prompt, negativePrompt, width, height, frames, steps, guidance, seed, inputImage, inputVideo, extendSeconds, mode }
     private struct AnyKey: CodingKey {
         var stringValue: String; var intValue: Int? { nil }
         init?(stringValue: String) { self.stringValue = stringValue }
@@ -31,7 +33,7 @@ public struct ControlRequest: Codable, Identifiable, Equatable {
     }
     public init(from decoder: Decoder) throws {
         let all = try decoder.container(keyedBy: AnyKey.self)
-        let allowed: Set<String> = ["id", "action", "targetID", "modelID", "prompt", "negativePrompt", "width", "height", "frames", "steps", "guidance", "seed", "inputImage", "mode"]
+        let allowed: Set<String> = ["id", "action", "targetID", "modelID", "prompt", "negativePrompt", "width", "height", "frames", "steps", "guidance", "seed", "inputImage", "inputVideo", "extendSeconds", "mode"]
         let unknown = all.allKeys.map(\.stringValue).filter { !allowed.contains($0) }
         guard unknown.isEmpty else { throw H3Error.invalid("Unknown request fields: " + unknown.sorted().joined(separator: ", ")) }
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -44,6 +46,8 @@ public struct ControlRequest: Codable, Identifiable, Equatable {
         width = try c.decodeIfPresent(Int.self, forKey: .width); height = try c.decodeIfPresent(Int.self, forKey: .height)
         frames = try c.decodeIfPresent(Int.self, forKey: .frames); steps = try c.decodeIfPresent(Int.self, forKey: .steps)
         guidance = try c.decodeIfPresent(Double.self, forKey: .guidance); seed = try c.decodeIfPresent(UInt32.self, forKey: .seed)
+        inputVideo = try c.decodeIfPresent(String.self, forKey: .inputVideo)
+        extendSeconds = try c.decodeIfPresent(Int.self, forKey: .extendSeconds)
         inputImage = try c.decodeIfPresent(String.self, forKey: .inputImage); mode = try c.decodeIfPresent(String.self, forKey: .mode)
     }
     public func validate() throws {
@@ -64,7 +68,7 @@ public struct ControlRequest: Codable, Identifiable, Equatable {
             throw H3Error.invalid("H3 steps and mode disagree. Use 4 steps with Fast or 49 steps with Base.")
         }
         var job = Generation(prompt: prompt, width: width ?? model.defaultWidth, height: height ?? model.defaultHeight, frames: frames ?? model.defaultFrames, seed: seed ?? 42, mode: selectedMode, modelID: modelID, negativePrompt: negativePrompt, steps: selectedSteps, guidance: guidance ?? model.defaultGuidance, fps: model.fps, inputImage: inputImage ?? "")
-        job.id = id
+        job.id = id; job.inputVideo = inputVideo; job.extendSeconds = extendSeconds
         try job.validate()
         return job
     }

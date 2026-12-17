@@ -2,32 +2,11 @@ import Foundation
 
 /// Curated recipes for the engines supported by this release, not hardware guarantees.
 public extension GenerationModel {
-    var canvasPresets: [String] {
-        if backend == .h3 { return ["384 × 256", "640 × 352", "352 × 640", "512 × 512", "832 × 480"] }
-        if isVideo { return ["\(defaultWidth) × \(defaultHeight)", "384 × 256", "512 × 512", "768 × 448", "448 × 768"].uniqued() }
-        if recipeID == "sd1" { return ["512 × 512", "768 × 512", "512 × 768", "768 × 768"] }
-        return ["1024 × 1024", "1152 × 768", "768 × 1152", "1344 × 768", "768 × 1344", "768 × 768"]
-    }
-    var framePresets: [Int] {
-        if backend == .h3 { return [22, 56, 124] }
-        return isVideo ? [25, 49, 81, 121, 161, 241] : [1]
-    }
-    var stepPresets: [Int] {
-        switch recipeID {
-        case "sdxl", "sd1": return [20, 25, 30, 40, 50]
-        case "wan22-ti2v": return [10, 20, 30, 40]
-        case "flux2-klein": return [4, 8]
-        default: return [4, 8, 12]
-        }
-    }
-    var guidancePresets: [Double] {
-        switch recipeID {
-        case "sdxl", "sd1": return [4, 5, 7, 7.5, 9]
-        case "wan22-ti2v": return [3, 4, 5, 6, 7]
-        default: return [1]
-        }
-    }
-    var supportsNegativePrompt: Bool { ["sdxl", "sd1", "wan22-ti2v"].contains(recipeID) }
+    var canvasPresets: [String] { GenerationPresets.canvases(recipeID, video: isVideo, width: defaultWidth, height: defaultHeight) }
+    var framePresets: [Int] { isVideo ? GenerationPresets.durationPresets(id, defaultFrames: defaultFrames, fps: fps) : [1] }
+    var stepPresets: [Int] { GenerationPresets.steps(recipeID, default: defaultSteps) }
+    var guidancePresets: [Double] { GenerationPresets.guidance(recipeID, default: defaultGuidance) }
+    var supportsNegativePrompt: Bool { GenerationPresets.supportsNegativePrompt(recipeID) }
     var strengths: String {
         switch recipeID {
         case "sd1": return "Compact still-image workflows at 512 pixels, with reference images and negative prompts. Family guidance; checkpoint style depends on its training."
@@ -35,6 +14,7 @@ public extension GenerationModel {
         case "flux2-klein": return "Quick four-step still-image drafts and reference-image workflows."
         case "ernie-turbo": return "Quick eight-step text-to-image exploration."
         case "wan22-ti2v": return "Silent text-to-video and image-to-video with adjustable guidance."
+        case GenerationPresets.ltx25: return "Generate up to 20 seconds at 24 fps with audio, or extend a finished clip."
         case "h3": return "Text-to-video with synchronized audio; fast adapter or base quality."
         default: return "Text-to-video and image-to-video with generated audio at 25 fps."
         }
@@ -45,11 +25,13 @@ public extension GenerationModel {
         case "sdxl": return "More sampling steps than distilled image models; fine text and anatomy can need retries."
         case "flux2-klein", "ernie-turbo": return "Distilled settings favor speed; more steps or guidance do not necessarily improve results."
         case "wan22-ti2v": return "No audio output; longer clips and larger canvases increase memory use and render time."
+        case GenerationPresets.ltx25: return "Longer or larger clips use more unified memory. Try 540p first."
         case "h3": return "Very large weights (~128 GB), 48 GB+ memory and 45 GiB free scratch space."
         default: return "Large model and text encoder; loading can take minutes. Audio and motion may need retries."
         }
     }
     var limitations: String {
+        if backend == .ltxDesktop { return "540p and 720p portrait or landscape presets at 24 fps. Fixed Fast sampling; reference images supported. Extend keeps the source video settings." }
         let input = supportsInputImage ? "Reference images use a fixed 0.75 strength and center crop." : "Text input only; no reference images."
         if backend == .h3 { return "\(input) 24 fps; 22, 56 or 124 frames; dimensions in multiples of 32. Negative prompts unavailable."
         }
@@ -62,6 +44,7 @@ public extension GenerationModel {
         return "\(name)\nImported \(source.profileID == "sd1" ? "SD 1.x" : "SDXL") recipe · \(defaultSteps) steps · guidance \(defaultGuidance)\n\n\(source.notes ?? "Family guidance below; consult the pinned model card for checkpoint-specific details.")\n\n\(body)"
     }
     var huggingFaceURL: URL {
+        if backend == .ltxDesktop { return URL(string: "https://huggingface.co/Lightricks/LTX-2.5")! }
         if let source = imported { return URL(string: "https://huggingface.co/\(source.repository)/blob/\(source.revision)/README.md")! }
         var components = URLComponents(string: "https://huggingface.co/models")!
         let query: String
@@ -76,7 +59,4 @@ public extension GenerationModel {
         components.queryItems = [URLQueryItem(name: "search", value: query)]
         return components.url!
     }
-}
-private extension Array where Element: Hashable {
-    func uniqued() -> [Element] { var seen = Set<Element>(); return filter { seen.insert($0).inserted } }
 }

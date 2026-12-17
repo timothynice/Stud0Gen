@@ -83,8 +83,12 @@ struct ContentView: View {
                     preview.frame(maxWidth: .infinity, maxHeight: .infinity)
                     if let job = studio.current {
                         HStack(spacing: 8) {
-                            tag("\(job.width) × \(job.height)")
-                            if job.mediaKind == .video && job.mode != "Imported" { tag("\(job.frames) frames"); tag("\(job.fps) fps") }
+                            if job.extendSeconds == nil { tag("\(job.width) × \(job.height)") }
+                            if let seconds = job.extendSeconds { tag("+\(seconds) s extension") }
+                            else if job.mediaKind == .video && job.mode != "Imported" {
+                                tag(GenerationPresets.durationLabel(job.frames, modelID: job.modelID, fps: job.fps))
+                                tag("\(job.frames) frames")
+                            }
                             if job.mode != "Imported" { tag(job.model.name) }
                             if job.mode != "Imported" { tag("Seed \(job.seed)") }
                             Spacer()
@@ -92,6 +96,9 @@ struct ContentView: View {
                         }
                         Text(job.prompt).font(Studi0Theme.font(size: 13)).lineLimit(3).textSelection(.enabled)
                         HStack {
+                            if studio.canExtend(job) {
+                                Button("Extend video", systemImage: "film.badge.plus") { studio.extend(job) }
+                            }
                             Button("Reuse settings", systemImage: "arrow.uturn.backward") { studio.reuse(job) }.disabled(job.mode == "Imported")
                             Button("Show in Finder", systemImage: "folder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: job.output)]) }
                             Spacer()
@@ -256,6 +263,7 @@ struct ContentView: View {
                             }.padding(9).background(studio.selected == job.id ? accent.opacity(0.1) : Color.white.opacity(0.02)).clipShape(RoundedRectangle(cornerRadius: 9))
                                 .overlay(RoundedRectangle(cornerRadius: 9).stroke(studio.selected == job.id ? accent.opacity(0.5) : .clear))
                         }.buttonStyle(Studi0ButtonStyle()).contextMenu {
+                            if studio.canExtend(job) { Button("Extend video") { studio.extend(job) } }
                             Button("Reuse settings") { studio.reuse(job) }.disabled(job.mode == "Imported")
                             Button("Move to Trash", role: .destructive) { deleteCandidate = job }.disabled(job.id == studio.activeID)
                         }
@@ -273,8 +281,8 @@ struct ContentView: View {
     var composer: some View {
         VStack(alignment: .leading, spacing: 22) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("Make something new.").font(Studi0Theme.font(size: 22, weight: .medium))
-                Text(studio.model.mediaKind == .image ? "Text → image" : "Text + imagination → video").font(Studi0Theme.font(size: 11)).foregroundStyle(.secondary)
+                Text(studio.inputVideo == nil ? "Make something new." : "Extend your video.").font(Studi0Theme.font(size: 22, weight: .medium))
+                Text(studio.inputVideo != nil ? "Describe what happens next." : studio.model.mediaKind == .image ? "Text → image" : "Text + imagination → video").font(Studi0Theme.font(size: 11)).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 10) {
                 label("01", "Choose your model")
@@ -288,11 +296,11 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 9) {
                 label("02", "Describe your idea")
                 OverlayTextEditor(text: $studio.prompt).padding(9).frame(height: 135).background(Color.white.opacity(0.035)).clipShape(RoundedRectangle(cornerRadius: 9)).overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.1))).accessibilityIdentifier("promptEditor")
-                if studio.model.supportsNegativePrompt {
+                if studio.inputVideo == nil && studio.model.supportsNegativePrompt {
                     Text("Negative prompt").font(Studi0Theme.font(size: 10)).foregroundStyle(.secondary)
                     Studi0Field(placeholder: "What to leave out (optional)", text: $studio.negativePrompt)
                 }
-                if studio.model.supportsInputImage {
+                if studio.inputVideo == nil && studio.model.supportsInputImage {
                     HStack {
                         Button { studio.chooseInputImage() } label: { Label("Reference image…", systemImage: "photo.badge.plus") }
                         if !studio.inputImage.isEmpty { Button { studio.inputImage = "" } label: { Image(systemName: "xmark.circle") }.help("Remove reference image") }
@@ -304,31 +312,57 @@ struct ContentView: View {
             }
             VStack(alignment: .leading, spacing: 14) {
                 label("03", "Shape the result")
-                CanvasDropdown(selection: $studio.resolution, presets: studio.model.canvasPresets)
-                if studio.model.isVideo {
-                    Picker("Length", selection: $studio.frames) {
-                        ForEach(studio.model.framePresets, id: \.self) { count in
-                            Text("\(String(format: "%.2f", Double(count) / Double(studio.model.fps))) sec · \(count) frames").tag(count)
-                        }
-                        if !studio.model.framePresets.contains(studio.frames) { Text("\(studio.frames) frames · reused").tag(studio.frames) }
+                if let source = studio.inputVideo {
+                    HStack {
+                        Label(URL(fileURLWithPath: source).lastPathComponent, systemImage: "film").lineLimit(1)
+                        Spacer()
+                        Button("Clear") { studio.inputVideo = nil }
                     }
-                    Text("\(studio.model.fps) fps · \(studio.modelID == "wan22-ti2v" ? "Silent video" : "Generated audio")").font(.caption).foregroundStyle(.secondary)
-                }
-                if studio.model.backend == .h3 {
-                    Picker("Quality", selection: $studio.mode) {
-                        Text("Fast · 4 steps").tag("Fast · 4 steps")
-                        Text("Base · 49 steps").tag("Base · 49 steps")
+                    Picker("Add time", selection: $studio.extendSeconds) {
+                        ForEach(GenerationPresets.extensionSeconds, id: \.self) { Text("+\($0) s").tag($0) }
+                    }
+                    if let fps = studio.sourceFPS {
+                        Text("About \(GenerationPresets.extensionFrames(seconds: studio.extendSeconds, fps: fps)) added frames · \(fps) fps")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("The frame count follows the source video.").font(.caption).foregroundStyle(.secondary)
                     }
                 } else {
-                    Picker("Steps", selection: $studio.steps) {
-                        ForEach(studio.model.stepPresets, id: \.self) { Text("\($0)\($0 == studio.model.defaultSteps ? " · recommended" : "")").tag($0) }
-                        if !studio.model.stepPresets.contains(studio.steps) { Text("\(studio.steps) · reused").tag(studio.steps) }
+                    CanvasDropdown(selection: $studio.resolution, presets: studio.model.canvasPresets)
+                    if studio.model.isVideo {
+                        Picker("Duration", selection: $studio.frames) {
+                            ForEach(Array(Set(studio.model.framePresets + [studio.frames])).sorted(), id: \.self) { count in
+                                Text(GenerationPresets.durationLabel(count, modelID: studio.modelID, fps: studio.model.fps)).tag(count)
+                            }
+                        }
+                        if studio.model.backend == .drawThings {
+                            Menu("More durations") {
+                                Picker("Duration", selection: $studio.frames) {
+                                    ForEach(GenerationPresets.validFrames(studio.modelID), id: \.self) { count in
+                                        Text(GenerationPresets.durationLabel(count, modelID: studio.modelID, fps: studio.model.fps)).tag(count)
+                                    }
+                                }
+                            }
+                        }
+                        Text("\(studio.frames) frames").font(.caption).foregroundStyle(.secondary)
+                        Text("\(studio.model.fps) fps · \(studio.modelID == "wan22-ti2v" ? "Silent video" : "Generated audio")").font(.caption).foregroundStyle(.secondary)
                     }
-                    Picker("Guidance", selection: $studio.guidance) {
-                        ForEach(studio.model.guidancePresets, id: \.self) { Text($0.formatted()).tag($0) }
-                        if !studio.model.guidancePresets.contains(studio.guidance) { Text("\(studio.guidance.formatted()) · reused").tag(studio.guidance) }
-                    }.disabled(studio.model.guidancePresets.count == 1)
-                    if studio.model.guidancePresets.count == 1 { Text("Distilled recipe · guidance 1 recommended.").font(.caption).foregroundStyle(.secondary) }
+                    if studio.model.backend == .h3 {
+                        Picker("Quality", selection: $studio.mode) {
+                            Text("Fast · 4 steps").tag("Fast · 4 steps")
+                            Text("Base · 49 steps").tag("Base · 49 steps")
+                        }
+                    } else if studio.model.backend != .ltxDesktop {
+                        Picker("Steps", selection: $studio.steps) {
+                            ForEach(studio.model.stepPresets, id: \.self) { Text("\($0)\($0 == studio.model.defaultSteps ? " · recommended" : "")").tag($0) }
+                            if !studio.model.stepPresets.contains(studio.steps) { Text("\(studio.steps) · reused").tag(studio.steps) }
+                        }
+                        Picker("Guidance", selection: $studio.guidance) {
+                            ForEach(studio.model.guidancePresets, id: \.self) { Text($0.formatted()).tag($0) }
+                            if !studio.model.guidancePresets.contains(studio.guidance) { Text("\(studio.guidance.formatted()) · reused").tag(studio.guidance) }
+                        }.disabled(studio.model.guidancePresets.count == 1)
+                        if studio.model.guidancePresets.count == 1 { Text("Distilled recipe · guidance 1 recommended.").font(.caption).foregroundStyle(.secondary) }
+                    }
                 }
                 HStack { Text("Seed"); Spacer(); Studi0Field(placeholder: "42", text: $studio.seed).multilineTextAlignment(.trailing).frame(width: 110); Button { studio.seed = "\(UInt32.random(in: 0...UInt32.max))" } label: { Image(systemName: "dice") }.help("Randomize seed") }
             }.font(Studi0Theme.font(size: 12))
@@ -338,7 +372,7 @@ struct ContentView: View {
     var generationControls: some View {
             VStack(alignment: .leading, spacing: 11) {
                 Button { studio.start() } label: {
-                    HStack { Image(systemName: "sparkles"); Text(studio.model.mediaKind == .image ? "Generate image" : "Generate video").fontWeight(.semibold); Spacer(); Image(systemName: "arrow.up.right") }.padding(.vertical, 10).padding(.horizontal, 8).foregroundStyle(accent)
+                    HStack { Image(systemName: "sparkles"); Text(studio.inputVideo != nil ? "Extend video" : studio.model.mediaKind == .image ? "Generate image" : "Generate video").fontWeight(.semibold); Spacer(); Image(systemName: "arrow.up.right") }.padding(.vertical, 10).padding(.horizontal, 8).foregroundStyle(accent)
                 }.buttonStyle(Studi0ButtonStyle(prominent: true)).tint(primarySlate).disabled(studio.busy || studio.downloading || studio.checking).accessibilityIdentifier("generateButton")
                 if studio.busy {
                     generationProgress
@@ -523,6 +557,23 @@ struct SetupView: View {
                                     }
                                 }.disabled(studio.busy || studio.downloading || studio.checking)
                             }.padding(.vertical, 4)
+                        }
+                    }.padding(18).background(panelColor).clipShape(RoundedRectangle(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label("LTX 2.5 Fast · local video", systemImage: "film").font(Studi0Theme.font(size: 16, weight: .medium))
+                        Text(studio.modelStatus(ModelCatalog.ltx25)).font(.caption).foregroundStyle(.secondary)
+                        Text("Create clips up to 20 seconds, then use Extend on a finished video. Keep the model drive connected while generating.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        HStack {
+                            if LTXInstallation.isReady {
+                                Button("Use") { studio.selectModel(ModelCatalog.ltx25.id); dismiss() }
+                                Button("Open model folder") { NSWorkspace.shared.open(LTXInstallation.models) }
+                            }
+                            let guide = studio.resources.appendingPathComponent("automation/ltx-video.md")
+                            if FileManager.default.fileExists(atPath: guide.path) {
+                                Button("Open setup guide") { NSWorkspace.shared.open(guide) }
+                            }
+                            Link("Model access ↗", destination: URL(string: "https://huggingface.co/Lightricks/LTX-2.5")!)
                         }
                     }.padding(18).background(panelColor).clipShape(RoundedRectangle(cornerRadius: 12))
                     VStack(alignment: .leading, spacing: 12) {

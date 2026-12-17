@@ -19,7 +19,7 @@ targets:
   Studi0Gen:
     type: application
     platform: iOS
-    sources: [App, Resources]
+    sources: [App, Resources, ../Sources/H3Core/GenerationPresets.swift]
     dependencies:
       - package: ReachKit
     settings:

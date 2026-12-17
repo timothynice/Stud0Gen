@@ -17,6 +17,24 @@ import H3Core
     @Published var steps = 25
     @Published var guidance = 7.0
     @Published var inputImage = ""
+    @Published var inputVideo: String? {
+        didSet {
+            guard inputVideo != oldValue else { return }
+            sourceFPS = nil
+            guard let path = inputVideo else { return }
+            Task {
+                let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+                if let track = try? await asset.loadTracks(withMediaType: .video).first,
+                   let rate = try? await track.load(.nominalFrameRate), rate.isFinite, (1...120).contains(rate),
+                   inputVideo == path {
+                    sourceFPS = Int(rate.rounded())
+                }
+            }
+        }
+    }
+    @Published private(set) var sourceFPS: Int?
+    @Published var extendSeconds = 10
+
     @Published var modelsRoot: String { didSet { preferences.set(modelsRoot, forKey: "drawThingsModelsRoot") } }
     @Published var hiddenModelIDs: Set<String> = []
     var models: [GenerationModel] { ModelCatalog.all.filter { !hiddenModelIDs.contains($0.id) } }
@@ -64,6 +82,7 @@ import H3Core
     var engineAvailable: Bool { DrawThingsRunner.executable(resources: resources) != nil }
     func modelStatus(_ model: GenerationModel) -> String {
         if model.backend == .h3 { return ready ? "Installed" : "Setup needed" }
+        if model.backend == .ltxDesktop { return LTXInstallation.isReady ? "Installed" : "Local LTX 2.5 setup needed" }
         let root = modelFolder(model)
         let missing = model.missingFiles(in: root)
         return missing.isEmpty ? "Installed" : "Missing \(missing.count) files"
@@ -77,7 +96,7 @@ import H3Core
         let choice = model
         resolution = "\(choice.defaultWidth) × \(choice.defaultHeight)"
         frames = choice.defaultFrames; steps = choice.defaultSteps; guidance = choice.defaultGuidance
-        inputImage = ""; negativePrompt = ""; mode = "Fast · 4 steps"
+        inputImage = ""; inputVideo = nil; extendSeconds = 10; negativePrompt = ""; mode = "Fast · 4 steps"
     }
     @discardableResult func chooseDrawThingsModels() -> Bool {
         let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false
@@ -197,6 +216,7 @@ import H3Core
     }
     func reuse(_ item: Generation) {
         selectModel(item.modelID); negativePrompt = item.negativePrompt; steps = item.steps; guidance = item.guidance; inputImage = item.inputImage
+        inputVideo = item.inputVideo; extendSeconds = item.extendSeconds ?? 10
         prompt = item.prompt; resolution = "\(item.width) × \(item.height)"; frames = item.frames; seed = "\(item.seed)"; mode = item.mode
     }
     func append(_ raw: String) {
@@ -220,6 +240,21 @@ import H3Core
             }
         }
     }
+    func canExtend(_ job: Generation) -> Bool {
+        job.mediaKind == .video && ["Completed", "Imported"].contains(job.state)
+            && FileManager.default.fileExists(atPath: job.preview)
+    }
+
+    func extend(_ job: Generation) {
+        let path = job.preview
+        guard canExtend(job) else {
+            error = "This job has no video to extend."; return
+        }
+        selectModel(GenerationPresets.ltx25)
+        inputVideo = path
+        prompt = job.prompt
+    }
+
     func start(requested: Generation? = nil) {
         guard libraryHealthy else { error = "Repair the generation library before starting a new generation."; return }
         guard !busy, !downloading, !checking else { return }
@@ -227,6 +262,8 @@ import H3Core
             if let requested { reuse(requested) }
             if model.backend == .h3 {
                 guard !manifest.isEmpty, ready else { setup = true; throw H3Error.invalid(missingDescription()) }
+            } else if model.backend == .ltxDesktop {
+                guard LTXInstallation.isReady else { setup = true; throw H3Error.invalid("The local LTX 2.5 engine needs its model files. See LTX 2.5 in Model setup.") }
             } else {
                 guard engineAvailable else { setup = true; throw H3Error.invalid("Open Model setup and install the local inference engine first.") }
                 guard modelStatus(model) == "Installed" else { setup = true; throw H3Error.invalid("Some files for \(model.name) are missing. Choose your downloaded model folder in Model setup.") }
@@ -234,7 +271,9 @@ import H3Core
             let dimensions = resolution.components(separatedBy: CharacterSet(charactersIn: "×xX*")).compactMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
             guard dimensions.count == 2 else { throw H3Error.invalid("Enter a canvas as width × height, for example 1024 × 1024.") }
             guard let number = UInt32(seed) else { throw H3Error.invalid("Seed must be a whole number from 0 to 4,294,967,295.") }
-            var job = Generation(prompt: prompt.trimmingCharacters(in: .whitespacesAndNewlines), width: dimensions[0], height: dimensions[1], frames: frames, seed: number, mode: mode, modelID: modelID, negativePrompt: negativePrompt, steps: steps, guidance: guidance, fps: model.fps, inputImage: inputImage)
+            let samplingSteps = model.backend == .h3 ? (mode.hasPrefix("Fast") ? 4 : 49) : steps
+            var job = Generation(prompt: prompt.trimmingCharacters(in: .whitespacesAndNewlines), width: dimensions[0], height: dimensions[1], frames: frames, seed: number, mode: mode, modelID: modelID, negativePrompt: negativePrompt, steps: samplingSteps, guidance: guidance, fps: model.fps, inputImage: inputImage)
+            job.inputVideo = inputVideo; job.extendSeconds = inputVideo == nil ? nil : extendSeconds
             if let requested { job.id = requested.id }
             try job.validate()
             if model.backend == .h3 {
@@ -247,6 +286,12 @@ import H3Core
             }
             let folder = library.root.appendingPathComponent("Generations/\(job.id.uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if let path = job.inputVideo {
+                let original = URL(fileURLWithPath: path)
+                let saved = folder.appendingPathComponent("source.\(original.pathExtension.lowercased())")
+                try FileManager.default.copyItem(at: original, to: saved)
+                job.inputVideo = saved.path
+            }
             if !job.inputImage.isEmpty {
                 let original = URL(fileURLWithPath: job.inputImage)
                 let saved = folder.appendingPathComponent("input.\(original.pathExtension)")
@@ -269,6 +314,8 @@ import H3Core
                 env["H3_WEIGHT_TMPDIR"] = scratch.path; env["TMPDIR"] = scratch.path
                 env["NCNN_INITIALIZE_WEIGHT_FILE"] = "1"; env["MVK_CONFIG_LOG_LEVEL"] = "1"
                 task.environment = env
+            } else if model.backend == .ltxDesktop {
+                task = try LTXRunner.makeProcess(job: job, resources: resources)
             } else {
                 task = try DrawThingsRunner.makeProcess(job: job, models: modelFolder(model), output: URL(fileURLWithPath: job.output), resources: resources)
             }
@@ -311,7 +358,7 @@ import H3Core
             finish("Failed", "Runtime exited with code \(code). Open the log for details."); return
         }
         samplingProgress = nil
-        if job.model.backend == .drawThings {
+        if job.model.backend != .h3 {
             if job.mediaKind == .image {
                 guard let image = NSImage(contentsOfFile: job.output), let tiff = image.tiffRepresentation,
                       let bitmap = NSBitmapImageRep(data: tiff), let data = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.85]) else {

@@ -75,7 +75,7 @@ func run() throws -> Int32 {
     if command == "help" || command == "--help" || command == "-h" { print(help); return 0 }
     if command == "models" {
         guard args.isEmpty else { throw H3Error.invalid("Unexpected arguments.") }
-        try emit(ModelCatalog.all); return 0
+        try emit(ModelCatalog.all.filter { $0.backend != .ltxDesktop || LTXInstallation.isReady }); return 0
     }
     if command == "schema" {
         guard args.isEmpty else { throw H3Error.invalid("Unexpected arguments.") }
@@ -87,7 +87,9 @@ func run() throws -> Int32 {
                 "prompt": ["type": "string", "minLength": 1], "negativePrompt": ["type": "string"],
                 "width": ["type": "integer", "minimum": 128, "maximum": 2048, "multipleOf": 32, "description": "H3 multiples of 32; other engines require multiples of 64."],
                 "height": ["type": "integer", "minimum": 128, "maximum": 2048, "multipleOf": 32, "description": "H3 multiples of 32; other engines require multiples of 64."],
-                "frames": ["type": "integer", "description": "Defaults per model. LTX: 8n+1; Wan: 4n+1, 9–257. H3: 22, 56, or 124."],
+                "frames": ["type": "integer", "description": "Defaults per model. LTX 2.3: 8n+1; Wan: 4n+1, 9–257. LTX 2.5 uses its duration presets. H3: 22, 56, or 124."],
+                "inputVideo": ["type": "string", "description": "Absolute source MP4 or MOV path for LTX 2.5 extension."],
+                "extendSeconds": ["type": "integer", "enum": [4, 6, 8, 10, 12]],
                 "steps": ["type": "integer", "minimum": 1, "maximum": 100],
                 "guidance": ["type": "number", "minimum": 0, "maximum": 30],
                 "seed": ["type": "integer", "minimum": 0, "maximum": 4294967295],

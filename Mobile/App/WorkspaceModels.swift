@@ -12,9 +12,14 @@ struct GenerationDraft: Codable, Equatable {
     var steps = 4
     var guidance = 1.0
     var seed = ""
+    var sourceJobID: UUID?
+    var extendSeconds: Int?
+    var sourceFPS: Int?
 
     mutating func apply(_ model: ReachRemoteModel) {
+        sourceJobID = nil; extendSeconds = nil; sourceFPS = nil
         modelID = model.id; kind = model.mediaKind.lowercased()
+        if !GenerationPresets.supportsNegativePrompt(model.recipeID) { negativePrompt = "" }
         width = model.defaultWidth; height = model.defaultHeight
         frames = model.defaultFrames; steps = model.defaultSteps; guidance = model.defaultGuidance
     }
@@ -25,19 +30,23 @@ struct GenerationDraft: Codable, Equatable {
         guard prompt.utf8.count <= 16_000, negativePrompt.utf8.count <= 16_000 else {
             throw WorkspaceError.message("This prompt is too long. Keep each prompt under 16 KB.")
         }
-        guard (64...4096).contains(width), (64...4096).contains(height), width % 64 == 0, height % 64 == 0 else {
-            throw WorkspaceError.message("Use a canvas between 64 and 4096 pixels, in multiples of 64.")
+        let maximum = modelID == "h3" ? 1280 : 2048
+        let multiple = modelID == "h3" ? 32 : 64
+        guard (128...maximum).contains(width), (128...maximum).contains(height),
+              width % multiple == 0, height % multiple == 0 else {
+            throw WorkspaceError.message("Use a canvas between 128 and \(maximum) pixels, in multiples of \(multiple).")
         }
-        guard (1...150).contains(steps), guidance.isFinite, (0...30).contains(guidance) else {
-            throw WorkspaceError.message("Use 1–150 steps and guidance between 0 and 30.")
+        guard (1...100).contains(steps), guidance.isFinite, (0...30).contains(guidance) else {
+            throw WorkspaceError.message("Use 1–100 steps and guidance between 0 and 30.")
         }
-        if kind == "video" {
-            let valid: Bool
-            if modelID.contains("ltx") { valid = (9...257).contains(frames) && (frames - 1) % 8 == 0 }
-            else if modelID.contains("wan") { valid = (5...257).contains(frames) && (frames - 1) % 4 == 0 }
-            else if modelID == "h3" { valid = [22, 56, 124].contains(frames) }
-            else { valid = (1...257).contains(frames) }
-            guard valid else { throw WorkspaceError.message("This frame count isn’t valid for the selected model. Restore the model defaults or choose a supported count.") }
+        if kind == "video", !GenerationPresets.validFrames(modelID).contains(frames) {
+            throw WorkspaceError.message("Choose a supported duration for the selected model.")
+        }
+        if sourceJobID != nil || extendSeconds != nil {
+            guard modelID == GenerationPresets.ltx25, sourceJobID != nil, referenceID == nil,
+                  let extendSeconds, GenerationPresets.extensionSeconds.contains(extendSeconds) else {
+                throw WorkspaceError.message("Choose a supported extension duration.")
+            }
         }
         let normalized = seed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard normalized.isEmpty || UInt32(normalized) != nil else {
@@ -45,7 +54,7 @@ struct GenerationDraft: Codable, Equatable {
         }
         return ReachGenerationRequest(modelID: modelID, prompt: prompt, negativePrompt: negativePrompt,
             width: width, height: height, frames: kind == "video" ? frames : nil,
-            steps: steps, guidance: guidance, seed: normalized.isEmpty ? UInt32.random(in: UInt32.min...UInt32.max) : UInt32(normalized), referenceID: referenceID)
+            steps: steps, guidance: guidance, seed: normalized.isEmpty ? UInt32.random(in: UInt32.min...UInt32.max) : UInt32(normalized), referenceID: referenceID, sourceJobID: sourceJobID, extendSeconds: extendSeconds)
     }
 }
 

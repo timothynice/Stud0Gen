@@ -56,3 +56,11 @@ recipes in `imported-models.json` include source provenance and an engine-spec
 snapshot. Imported generation builds its local model view from that snapshot,
 without reading the user's Draw Things container or community cache. See
 [model-library.md](docs/model-library.md) for import limits and storage behavior.
+
+## LTX 2.5 Fast and Extend
+
+LTX 2.5 uses the separately installed, pinned Lightricks runtime on Apple
+Silicon, with no HTTP listener. The engine and model weights are never bundled.
+The setup and download tools can point at an external model drive; generation
+uses a private temporary runtime configuration and only the local text encoder.
+See [LTX 2.5 setup](docs/ltx-video.md).

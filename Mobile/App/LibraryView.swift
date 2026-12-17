@@ -128,7 +128,8 @@ struct ResultView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     if let url = store.localURL(current) {
                         if current.isVideo {
-                            VideoPlayer(player: player).aspectRatio(CGFloat(current.request.width ?? 768) / CGFloat(max(1, current.request.height ?? 512)), contentMode: .fit)
+                            VideoPlayer(player: player)
+                                .aspectRatio(resultAspect(current), contentMode: .fit)
                                 .clipShape(RoundedRectangle(cornerRadius: 18)).onAppear { player = AVPlayer(url: url) }.onDisappear { player?.pause(); player = nil }
                         } else {
                             ZoomableImage(url: url).frame(height: 380).clipShape(RoundedRectangle(cornerRadius: 18))
@@ -146,11 +147,20 @@ struct ResultView: View {
                         if let progress = store.transferProgress { ProgressView(value: progress).tint(StudioTheme.yellow) }
                     }
                     HStack {
-                        Pill(text: "\(current.request.width ?? 0) × \(current.request.height ?? 0)")
+                        if let seconds = current.request.extendSeconds {
+                            Pill(text: "+\(seconds) s extension")
+                        } else {
+                            Pill(text: "\(current.request.width ?? 0) × \(current.request.height ?? 0)")
+                        }
                         if let seed = current.request.seed { Pill(text: "Seed \(seed)") }
                     }
                     Text(current.request.prompt).font(StudioTheme.font(16))
                     Text(store.models.first(where: { $0.id == current.request.modelID })?.name ?? current.request.modelID).font(StudioTheme.font(12)).foregroundStyle(StudioTheme.muted)
+                    if current.isVideo && current.hasResult && store.canExtendVideo {
+                        Button { store.extend(current); dismiss() } label: {
+                            Label("Extend video on Mac", systemImage: "film.stack")
+                        }.buttonStyle(StudioAction(primary: true))
+                    }
                     Button { store.reuse(current); dismiss() } label: { Label("Use these settings", systemImage: "arrow.uturn.backward") }.buttonStyle(StudioAction())
                     Text("Downloaded copies stay on this device. This is not a synced copy of your Mac library.").font(StudioTheme.font(10)).foregroundStyle(StudioTheme.muted)
                 }.padding(20).frame(maxWidth: 900).frame(maxWidth: .infinity)
@@ -158,6 +168,16 @@ struct ResultView: View {
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }.preferredColorScheme(.dark)
     }
+    private func resultAspect(_ record: MobileJob) -> CGFloat {
+        var request = record.request
+        var visited: Set<UUID> = [request.id]
+        while let source = request.sourceJobID, visited.insert(source).inserted,
+              let previous = store.jobs.first(where: { $0.id == source }) {
+            request = previous.request
+        }
+        return CGFloat(request.width ?? 768) / CGFloat(max(1, request.height ?? 512))
+    }
+
     private func saveToPhotos(_ url: URL) async {
         saving = true; defer { saving = false }
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)

@@ -48,7 +48,7 @@ fi
 cp scripts/build-ffmpeg.sh "$APP/Contents/Resources/"
 mkdir -p "$APP/Contents/Resources/automation"
 cp scripts/stud0gen-mcp.py "$APP/Contents/Resources/automation/"
-cp scripts/setup-draw-things.sh scripts/connect-agents.py scripts/install-agent-tools.sh "$APP/Contents/Resources/automation/"
+cp scripts/setup-draw-things.sh scripts/setup-ltx-engine.sh scripts/download-ltx-weights.py docs/ltx-video.md scripts/connect-agents.py scripts/install-agent-tools.sh "$APP/Contents/Resources/automation/"
 if [[ -f docs/agent-control.md ]]; then cp docs/agent-control.md "$APP/Contents/Resources/automation/"; fi
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -59,8 +59,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>com.timothynice.stud0gen</string>
 <key>CFBundleExecutable</key><string>Stud0Gen</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.2.2</string>
-<key>CFBundleVersion</key><string>12</string>
+<key>CFBundleShortVersionString</key><string>2.2.3</string>
+<key>CFBundleVersion</key><string>13</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAccentColorName</key><string>AccentColor</string>

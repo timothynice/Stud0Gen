@@ -32,6 +32,8 @@ public struct Generation: Codable, Identifiable, Equatable {
     public var guidance: Double = 1
     public var fps: Int = 24
     public var inputImage: String = ""
+    public var inputVideo: String?
+    public var extendSeconds: Int?
     public var model: GenerationModel { ModelCatalog.model(id: modelID) ?? ModelCatalog.h3 }
     public var mediaKind: MediaKind { model.mediaKind }
     public var state = "Queued"
@@ -51,11 +53,23 @@ public struct Generation: Codable, Identifiable, Equatable {
         let maximum = model.backend == .h3 ? 1280 : 2048
         let multiple = model.backend == .h3 ? 32 : 64
         guard width >= 128, height >= 128, width <= maximum, height <= maximum, width % multiple == 0, height % multiple == 0 else { throw H3Error.invalid("Dimensions must be multiples of \(multiple) between 128 and \(maximum).") }
-        if model.backend == .h3 {
-            guard [22, 56, 124].contains(frames) else { throw H3Error.invalid("Choose a supported H3 clip length.") }
-        } else if model.mediaKind == .video {
-            let divisor = modelID.hasPrefix("ltx") ? 8 : 4
-            guard frames >= 9, frames <= 257, (frames - 1) % divisor == 0 else { throw H3Error.invalid("This model requires \(divisor)n + 1 frames, between 9 and 257.") }
+        if model.isVideo, !GenerationPresets.validFrames(modelID).contains(frames) {
+            throw H3Error.invalid("Choose a supported video duration.")
+        }
+        if model.backend == .ltxDesktop {
+            guard GenerationPresets.ltx25Canvases.contains("\(width) × \(height)"), fps == 24,
+                  negativePrompt.isEmpty, steps == model.defaultSteps, guidance == model.defaultGuidance else {
+                throw H3Error.invalid("LTX 2.5 uses its canvas presets, 24 fps and fixed Fast sampling.")
+            }
+        }
+        if inputVideo != nil || extendSeconds != nil {
+            guard model.backend == .ltxDesktop, inputImage.isEmpty, let path = inputVideo, path.hasPrefix("/"),
+                  ["mp4", "mov"].contains(URL(fileURLWithPath: path).pathExtension.lowercased()),
+                  (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+                  let extendSeconds,
+                  GenerationPresets.extensionSeconds.contains(extendSeconds) else {
+                throw H3Error.invalid("Choose a completed video and a supported extension duration.")
+            }
         }
         guard steps >= 1, steps <= 100, guidance.isFinite, guidance >= 0, guidance <= 30 else { throw H3Error.invalid("Use 1–100 steps and guidance between 0 and 30.") }
         guard (1...60).contains(fps) else { throw H3Error.invalid("Frame rate must be between 1 and 60 fps.") }
@@ -66,7 +80,7 @@ public struct Generation: Codable, Identifiable, Equatable {
     }
     private enum CodingKeys: String, CodingKey {
         case id, created, prompt, width, height, frames, seed, mode, state, detail, elapsed, output, preview, thumbnail
-        case modelID, negativePrompt, steps, guidance, fps, inputImage
+        case modelID, negativePrompt, steps, guidance, fps, inputImage, inputVideo, extendSeconds
     }
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -90,6 +104,8 @@ public struct Generation: Codable, Identifiable, Equatable {
         guidance = try values.decodeIfPresent(Double.self, forKey: .guidance) ?? 1
         fps = try values.decodeIfPresent(Int.self, forKey: .fps) ?? 24
         inputImage = try values.decodeIfPresent(String.self, forKey: .inputImage) ?? ""
+        inputVideo = try values.decodeIfPresent(String.self, forKey: .inputVideo)
+        extendSeconds = try values.decodeIfPresent(Int.self, forKey: .extendSeconds)
     }
     public func arguments(models: URL, output: URL, ram: Int, vram: Int) -> [String] {
         var args = ["-m", models.appendingPathComponent("h3").path, "-p", prompt, "-s", "\(width),\(height)", "-f", "\(frames)", "-r", "\(seed)", "-l", mode.hasPrefix("Fast") ? "5" : "50", "--ram-budget", "\(ram)", "--vram-budget", "\(vram)", "-o", output.path]

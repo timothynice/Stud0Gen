@@ -176,6 +176,7 @@ final class WorkspaceStore: ObservableObject {
         retryTask?.cancel(); retryTask = nil; retryCount = 0
         let mac = SavedMac(identity: identity, name: peer.remoteName, relay: initialRelay ?? savedMacs.first(where: { $0.identity == identity })?.relay)
         remember(mac)
+        if let hostID, hostID != mac.id, draft.sourceJobID != nil { draft = GenerationDraft(); reference = nil }
         hostID = mac.id; hostName = mac.name
         UserDefaults.standard.set(mac.id, forKey: "lastWorkspaceHost")
         UserDefaults.standard.set(mac.name, forKey: "lastWorkspaceName")
@@ -246,7 +247,7 @@ final class WorkspaceStore: ObservableObject {
         if let index = jobs.firstIndex(where: { $0.id == status.id }) { jobs[index].status = status; jobs[index].confirmed = confirmed }
         try saveJobs()
     }
-    func refresh() async {
+    func refresh(includeCatalog: Bool = false) async {
         // Routine reads must not disable actions or insert transfer UI. Fence reads
         // against mutations so an older poll cannot overwrite a submit/cancel result.
         guard connected, !busy, refreshID == nil else { return }
@@ -258,7 +259,7 @@ final class WorkspaceStore: ObservableObject {
             let permitted = Set(access.scopes).isSuperset(of: ReachServiceScope.allCases)
             if authorized != permitted { authorized = permitted }
             guard authorized else { return }
-            if models.isEmpty {
+            if includeCatalog || models.isEmpty {
                 let catalog = try await connection.request("models", ReachServiceAccess(scopes: []), as: [ReachRemoteModel].self)
                 try requireSession(session); models = catalog
                 #if DEBUG
@@ -293,7 +294,11 @@ final class WorkspaceStore: ObservableObject {
     func generate() async {
         guard canGenerate, let hostID else { return }
         do {
-            let data = model?.supportsInputImage == true ? reference : nil
+            if let source = draft.sourceJobID,
+               !jobs.contains(where: { $0.id == source && $0.hasResult && $0.isVideo }) {
+                throw WorkspaceError.message("This source video is no longer available on the connected Mac.")
+            }
+            let data = draft.sourceJobID == nil && model?.supportsInputImage == true ? reference : nil
             let request = try draft.request(referenceID: data == nil ? nil : UUID())
             if let data { try files.write(data, to: files.reference(hostID: hostID, id: request.id)) }
             let record = MobileJob(request: request, status: ReachRemoteJob(id: request.id, state: "Pending", detail: "Submission not yet confirmed. Resume this request if the connection is interrupted."), createdAt: Date(), confirmed: false)
@@ -317,7 +322,8 @@ final class WorkspaceStore: ObservableObject {
                 }
                 try requireSession(session)
             }
-            let status = try await connection.request("submit", record.request, as: ReachRemoteJob.self)
+            let operation = record.request.sourceJobID == nil ? "submit" : "extend"
+            let status = try await connection.request(operation, record.request, as: ReachRemoteJob.self)
             try requireSession(session); try update(status)
             notice = "Generation continues on your Mac when you leave the app."
         } catch { if session == sessionID { self.error = error.localizedDescription } }
@@ -377,6 +383,19 @@ final class WorkspaceStore: ObservableObject {
             return output
         } catch { if session == sessionID { self.error = error.localizedDescription }; return nil }
     }
+    var canExtendVideo: Bool { connected && authorized && models.contains { $0.id == GenerationPresets.ltx25 && $0.supportsExtension == true } }
+    func extend(_ record: MobileJob) {
+        guard canExtendVideo, record.hasResult, record.isVideo,
+              let model = models.first(where: { $0.id == GenerationPresets.ltx25 }) else { return }
+        var value = GenerationDraft()
+        value.apply(model)
+        value.sourceJobID = record.id
+        value.extendSeconds = 10
+        value.sourceFPS = record.request.sourceJobID == nil
+            ? GenerationPresets.frameRate(record.request.modelID) : nil
+        value.prompt = record.request.prompt
+        draft = value; reference = nil; selectedTab = 0
+    }
     func reuse(_ record: MobileJob) {
         var value = GenerationDraft()
         if let model = models.first(where: { $0.id == record.request.modelID }) { value.apply(model) }
@@ -389,6 +408,7 @@ final class WorkspaceStore: ObservableObject {
         notice = "Settings copied. Add a reference again if needed."
     }
     func setReference(_ data: Data) throws {
+        guard draft.sourceJobID == nil else { return }
         guard data.count <= 20 * 1024 * 1024 else { throw WorkspaceError.message("Choose a reference under 20 MB.") }
         guard let image = UIImage(data: data) else { throw WorkspaceError.message("Choose a readable image.") }
         let scale = min(1, 2048 / max(image.size.width, image.size.height))

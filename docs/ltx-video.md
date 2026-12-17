@@ -1,0 +1,49 @@
+# LTX 2.5 on your Mac
+
+Stud0Gen runs LTX 2.5 Fast locally. The iPhone sends the prompt and
+duration to your Mac over its existing Reach pairing. The Mac runs the job
+and saves its MP4 to the library. Keep your Mac awake and your model drive mounted.
+
+## Set up on the Mac
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and choose
+   an existing writable model folder with at least 75 GB free, preferably on an
+   external SSD. Use the same folder in both commands below.
+2. In Terminal, run these commands from the checkout, or from the installed
+   app's `Contents/Resources/automation` folder (omit the `scripts/` prefixes there):
+
+   ```sh
+   scripts/setup-ltx-engine.sh '/Volumes/Fast HD/AIModels/LTX-Desktop'
+   ```
+
+3. Review the [model terms on Hugging Face](https://huggingface.co/Lightricks/LTX-2.5)
+   and grant your own account access. Sign in locally and download the six pinned files:
+
+   ```sh
+   ltx="$HOME/.local/share/stud0gen/engines/ltx/source/backend/.venv/bin"
+   "$ltx/hf" auth login
+   "$ltx/python" scripts/download-ltx-weights.py '/Volumes/Fast HD/AIModels/LTX-Desktop'
+   ```
+
+   Progress and partial downloads stay on the selected drive. Run the same
+   download command to resume. The separately installed engine does not need
+   a Hugging Face token or a cloud API key to generate.
+
+4. Open Stud0Gen on your Mac. In the phone app, reconnect to the Mac or refresh
+   its model list by pulling down in Choose a model. The model is advertised only when its local files are present.
+   The phone also needs a Reach host that advertises the Extend capability.
+
+## Make a longer clip
+
+- Choose **LTX 2.5 Fast → Duration → 20 s**. The starting presets are
+  540p and 720p in landscape and portrait, at 24 fps. Try 540p first.
+- After the job completes, open it in Library and choose **Extend video**.
+  Add 4, 6, 8, 10 or 12 seconds and update the prompt to describe what happens next.
+  A 20-second clip with a 10-second extension targets about 30 seconds.
+- The source stays in your library. Extend writes a separate combined video.
+  The duration can vary slightly when the engine rounds to a valid frame count.
+  Longer clips use more memory and take more time.
+
+The supported combinations above are a subset of the
+[LTX Desktop hardware and model options](https://github.com/Lightricks/LTX-Desktop/blob/main/docs/hardware-compatibility.md).
+The separate backend and weights each have their own upstream terms.

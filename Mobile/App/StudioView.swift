@@ -14,29 +14,44 @@ struct StudioView: View {
     @State private var showResult: MobileJob?
     @FocusState private var editing: Bool
     private var lastResult: MobileJob? { store.completedJobs.first { store.localURL($0) != nil } }
+    private var extending: Bool { store.draft.sourceJobID != nil }
+    private var fps: Int { store.model?.fps ?? GenerationPresets.frameRate(store.draft.modelID) }
     var body: some View {
         let referenceTitle = store.reference == nil ? "Reference" : "Reference added"
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Picker("Output type", selection: $store.draft.kind) {
-                    Text("Image").tag("image"); Text("Video").tag("video")
-                }.pickerStyle(.segmented).onChange(of: store.draft.kind) { _, kind in
-                    if let model = store.models.first(where: { $0.mediaKind.lowercased() == kind }) { store.draft.apply(model) }
-                }
-                canvas
-                HStack(spacing: 8) {
-                    Button { showModels = true } label: {
-                        HStack(spacing: 6) { Text(store.model?.name ?? "Choose model").lineLimit(1); Image(systemName: "chevron.down").font(.caption2) }
-                            .font(StudioTheme.font(12, weight: .medium)).padding(.horizontal, 12).padding(.vertical, 10)
-                            .background(StudioTheme.raised, in: Capsule())
-                    }.accessibilityIdentifier("choose-model")
-                    Spacer(minLength: 4)
-                    Button { showSettings = true } label: { Pill(text: "\(store.draft.width) × \(store.draft.height)", symbol: "crop") }
-                        .accessibilityLabel("Canvas settings, \(store.draft.width) by \(store.draft.height)")
+                if extending {
+                    StudioCard {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Label("Extend video", systemImage: "film.badge.plus")
+                                Text("LTX 2.5 adds a new ending to your finished clip.").font(.caption).foregroundStyle(StudioTheme.muted)
+                            }
+                            Spacer()
+                            Button("Clear") { if let model = store.model { store.draft.apply(model) } }
+                        }
+                    }
+                } else {
+                    Picker("Output type", selection: $store.draft.kind) {
+                        Text("Image").tag("image"); Text("Video").tag("video")
+                    }.pickerStyle(.segmented).onChange(of: store.draft.kind) { _, kind in
+                        if let model = store.models.first(where: { $0.mediaKind.lowercased() == kind }) { store.draft.apply(model) }
+                    }
+                    canvas
+                    HStack(spacing: 8) {
+                        Button { showModels = true } label: {
+                            HStack(spacing: 6) { Text(store.model?.name ?? "Choose model").lineLimit(1); Image(systemName: "chevron.down").font(.caption2) }
+                                .font(StudioTheme.font(12, weight: .medium)).padding(.horizontal, 12).padding(.vertical, 10)
+                                .background(StudioTheme.raised, in: Capsule())
+                        }.accessibilityIdentifier("choose-model")
+                        Spacer(minLength: 4)
+                        Button { showSettings = true } label: { Pill(text: "\(store.draft.width) × \(store.draft.height)", symbol: "crop") }
+                            .accessibilityLabel("Canvas settings, \(store.draft.width) by \(store.draft.height)")
+                    }
                 }
                 StudioCard {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionCaption(title: "Describe your next idea")
+                        SectionCaption(title: extending ? "Describe what happens next" : "Describe your next idea")
                         ZStack(alignment: .topLeading) {
                             if store.draft.prompt.isEmpty {
                                 Text("A quiet landscape, a character, a world only you can imagine…")
@@ -48,18 +63,26 @@ struct StudioView: View {
                                 .accessibilityLabel("Prompt").accessibilityIdentifier("prompt-editor")
                         }
                         HStack(spacing: 8) {
-                            PhotosPicker(selection: $photo, matching: .images) {
+                            if !extending { PhotosPicker(selection: $photo, matching: .images) {
                                 Label(referenceTitle, systemImage: "photo.badge.plus")
                                     .font(StudioTheme.font(11, weight: .medium))
                                     .padding(10).background(StudioTheme.raised, in: Capsule())
-                            }.disabled(store.model?.supportsInputImage != true)
+                            }.disabled(store.model?.supportsInputImage != true) }
                             Button { showSettings = true } label: {
                                 Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).background(StudioTheme.raised, in: Capsule())
                             }.accessibilityLabel("Generation settings").accessibilityIdentifier("settings-button")
                             Spacer(minLength: 0)
-                            Text("\(store.draft.steps) steps").font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
+                            if extending {
+                                Button("+\(store.draft.extendSeconds ?? 10) s") { showSettings = true }
+                                    .accessibilityLabel("Extension duration")
+                            } else if store.draft.kind == "video" {
+                                Button(GenerationPresets.durationLabel(store.draft.frames, modelID: store.draft.modelID, fps: fps)) { showSettings = true }
+                                    .accessibilityLabel("Video duration")
+                            } else {
+                                Text("\(store.draft.steps) steps").font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
+                            }
                         }
-                        if let reference = store.reference, let image = UIImage(data: reference) {
+                        if !extending, let reference = store.reference, let image = UIImage(data: reference) {
                             HStack(spacing: 12) {
                                 Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 10))
                                 Text("Reference image").font(StudioTheme.font(12))
@@ -67,7 +90,7 @@ struct StudioView: View {
                                 Button { store.reference = nil; photo = nil } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }.accessibilityLabel("Remove reference")
                             }
                         }
-                        if store.model?.supportsInputImage == true {
+                        if !extending && store.model?.supportsInputImage == true {
                             Button("Choose reference from Files") { showFiles = true }.font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
                         }
                     }
@@ -82,7 +105,7 @@ struct StudioView: View {
                 VStack(spacing: 7) {
                     if store.connected {
                         Button { editing = false; Task { await store.generate() } } label: {
-                            Label("Generate on Mac", systemImage: "sparkles")
+                            Label(extending ? "Extend on Mac" : "Generate on Mac", systemImage: "sparkles")
                         }.buttonStyle(StudioAction(primary: true)).disabled(!store.canGenerate || store.draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("generate-button")
                     } else {
@@ -171,7 +194,8 @@ struct ModelPicker: View {
                         }.buttonStyle(.plain).accessibilityIdentifier("model-\(model.id)")
                     }
                 }.padding(20)
-            }.background(StudioTheme.background).navigationTitle("Choose a model").navigationBarTitleDisplayMode(.inline)
+            }.refreshable { await store.refresh(includeCatalog: true) }
+                .background(StudioTheme.background).navigationTitle("Choose a model").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }.preferredColorScheme(.dark)
     }
@@ -180,35 +204,112 @@ struct ModelPicker: View {
 struct GenerationSettings: View {
     @EnvironmentObject private var store: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
+    private var fps: Int { store.model?.fps ?? GenerationPresets.frameRate(store.draft.modelID) }
+    private var extending: Bool { store.draft.sourceJobID != nil }
+    private var recipe: String { store.model?.recipeID ?? store.draft.modelID }
+    private var isLTX25: Bool { recipe == GenerationPresets.ltx25 }
+    private var canvasPresets: [String] {
+        GenerationPresets.canvases(recipe, video: store.draft.kind == "video",
+                                   width: store.model?.defaultWidth ?? 768, height: store.model?.defaultHeight ?? 768)
+    }
+    private var durationChoices: [Int] {
+        Array(Set(GenerationPresets.durationPresets(store.draft.modelID,
+            defaultFrames: store.model?.defaultFrames ?? 49, fps: fps) + [store.draft.frames])).sorted()
+    }
+    private var stepChoices: [Int] {
+        Array(Set(GenerationPresets.steps(recipe, default: store.model?.defaultSteps ?? 4) + [store.draft.steps])).sorted()
+    }
+    private var guidanceChoices: [Double] {
+        Array(Set(GenerationPresets.guidance(recipe, default: store.model?.defaultGuidance ?? 1) + [store.draft.guidance])).sorted()
+    }
     var body: some View {
         NavigationStack {
             Form {
-                Section("Canvas") {
-                    HStack { Text("Width"); Spacer(); TextField("Width", value: $store.draft.width, format: .number.grouping(.never)).keyboardType(.numberPad).multilineTextAlignment(.trailing).accessibilityIdentifier("canvas-width") }
-                    HStack { Text("Height"); Spacer(); TextField("Height", value: $store.draft.height, format: .number.grouping(.never)).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
-                    HStack {
-                        ForEach(["Square", "Portrait", "Landscape"], id: \.self) { shape in
-                            Button(shape) {
-                                store.draft.width = shape == "Portrait" ? 512 : 768
-                                store.draft.height = shape == "Landscape" ? 512 : 768
-                            }.font(StudioTheme.font(11, weight: .medium)).buttonStyle(.plain)
-                                .foregroundStyle(StudioTheme.yellow).padding(.vertical, 9).frame(maxWidth: .infinity)
-                                .background(StudioTheme.raised, in: Capsule())
+                if !extending {
+                    Section("Canvas") {
+                        if isLTX25 {
+                            LabeledContent("Size", value: "\(store.draft.width) × \(store.draft.height)")
+                        } else {
+                        HStack { Text("Width"); Spacer(); TextField("Width", value: $store.draft.width, format: .number.grouping(.never)).keyboardType(.numberPad).multilineTextAlignment(.trailing).accessibilityIdentifier("canvas-width") }
+                        HStack { Text("Height"); Spacer(); TextField("Height", value: $store.draft.height, format: .number.grouping(.never)).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
+                        }
+                        Menu("Canvas presets") {
+                            ForEach(canvasPresets, id: \.self) { size in
+                                Button(size) {
+                                    let dimensions = size.components(separatedBy: " × ").compactMap(Int.init)
+                                    guard dimensions.count == 2 else { return }
+                                    store.draft.width = dimensions[0]; store.draft.height = dimensions[1]
+                                }
+                            }
+                        }
+                        if !isLTX25 {
+                            Text(store.draft.modelID == "h3" ? "Use multiples of 32." : "Use multiples of 64.").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.listRowBackground(StudioTheme.surface).listRowSeparatorTint(StudioTheme.line)
+                }
+                Section("Generation") {
+                    if extending {
+                        Picker("Add time", selection: Binding(get: { store.draft.extendSeconds ?? 10 }, set: { store.draft.extendSeconds = $0 })) {
+                            ForEach(GenerationPresets.extensionSeconds, id: \.self) { Text("+\($0) s").tag($0) }
+                        }
+                        if let rate = store.draft.sourceFPS {
+                            Text("About \(GenerationPresets.extensionFrames(seconds: store.draft.extendSeconds ?? 10, fps: rate)) added frames · \(rate) fps")
+                                .font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Text("The frame count follows the source video.").font(.caption).foregroundStyle(.secondary)
+                        }
+                    } else if store.draft.kind == "video" {
+                        Picker("Duration", selection: $store.draft.frames) {
+                            ForEach(durationChoices, id: \.self) { count in
+                                Text(GenerationPresets.durationLabel(count, modelID: store.draft.modelID, fps: fps)).tag(count)
+                            }
+                        }
+                        if !isLTX25 && recipe != "h3" {
+                            Picker("More durations", selection: $store.draft.frames) {
+                                ForEach(GenerationPresets.validFrames(store.draft.modelID), id: \.self) { count in
+                                    Text(GenerationPresets.durationLabel(count, modelID: store.draft.modelID, fps: fps)).tag(count)
+                                }
+                            }.pickerStyle(.navigationLink)
+                        }
+                        Text("\(store.draft.frames) frames · \(fps) fps").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if !extending && recipe == "h3" {
+                        Picker("Quality", selection: $store.draft.steps) {
+                            Text("Fast · 4 steps").tag(4)
+                            Text("Base · 49 steps").tag(49)
+                        }
+                    } else if !extending && !isLTX25 {
+                        Picker("Steps", selection: $store.draft.steps) {
+                            ForEach(stepChoices, id: \.self) { count in
+                                Text(count == store.model?.defaultSteps ? "\(count) · recommended" : "\(count)").tag(count)
+                            }
+                        }
+                        Picker("Guidance", selection: $store.draft.guidance) {
+                            ForEach(guidanceChoices, id: \.self) { value in Text(value.formatted()).tag(value) }
+                        }.disabled(guidanceChoices.count == 1)
+                    }
+                    if !extending && !isLTX25 && recipe != "h3" {
+                        DisclosureGroup("Custom sampling") {
+                            TextField("Steps", value: $store.draft.steps, format: .number.grouping(.never))
+                                .keyboardType(.numberPad).accessibilityLabel("Custom steps")
+                            if guidanceChoices.count > 1 {
+                                TextField("Guidance", value: $store.draft.guidance, format: .number)
+                                    .keyboardType(.decimalPad).accessibilityLabel("Custom guidance")
+                            }
                         }
                     }
-                    Text("Dimensions use multiples of 64. Your Mac validates model-specific limits.").font(.caption).foregroundStyle(.secondary)
-                }.listRowBackground(StudioTheme.surface).listRowSeparatorTint(StudioTheme.line)
-                Section("Generation") {
-                    Stepper("Steps: \(store.draft.steps)", value: $store.draft.steps, in: 1...150)
-                    HStack { Text("Guidance"); Spacer(); TextField("Guidance", value: $store.draft.guidance, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
-                    TextField("Seed · random when empty", text: $store.draft.seed).keyboardType(.numberPad).accessibilityLabel("Seed, leave empty for random")
-                    if store.draft.kind == "video" {
-                        HStack { Text("Frames"); Spacer(); TextField("Frames", value: $store.draft.frames, format: .number.grouping(.never)).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
-                        Text("LTX: 8n + 1 · Wan: 4n + 1 · H3: 22, 56 or 124.").font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        TextField("Seed · random when empty", text: $store.draft.seed).keyboardType(.numberPad)
+                            .accessibilityLabel("Seed, leave empty for random")
+                        Button { store.draft.seed = String(UInt32.random(in: .min ... .max)) } label: {
+                            Image(systemName: "dice").accessibilityLabel("Randomize seed")
+                        }.buttonStyle(.plain)
                     }
                 }.listRowBackground(StudioTheme.surface).listRowSeparatorTint(StudioTheme.line)
-                Section("Leave out") { TextField("Negative prompt (optional)", text: $store.draft.negativePrompt, axis: .vertical).lineLimit(3...6) }.listRowBackground(StudioTheme.surface)
-                if let model = store.model { Section { Button("Restore model defaults") { store.draft.apply(model) } }.listRowBackground(StudioTheme.surface) }
+                if !extending && GenerationPresets.supportsNegativePrompt(recipe) {
+                    Section("Leave out") { TextField("Negative prompt (optional)", text: $store.draft.negativePrompt, axis: .vertical).lineLimit(3...6) }.listRowBackground(StudioTheme.surface)
+                }
+                if !extending, let model = store.model { Section { Button("Restore model defaults") { store.draft.apply(model) } }.listRowBackground(StudioTheme.surface) }
             }.scrollContentBackground(.hidden).background(StudioTheme.background)
                 .font(StudioTheme.font(14)).foregroundStyle(StudioTheme.ink).tint(StudioTheme.yellow)
                 .toolbarBackground(StudioTheme.background, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar)

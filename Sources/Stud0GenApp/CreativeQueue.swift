@@ -17,7 +17,7 @@ extension Studio {
             }
             try store.prepare()
             for job in jobs {
-                let request = ControlRequest(id: job.id, modelID: job.modelID, prompt: job.prompt, negativePrompt: job.negativePrompt, width: job.width, height: job.height, frames: job.frames, steps: job.steps, guidance: job.guidance, seed: job.seed, inputImage: job.inputImage.isEmpty ? nil : job.inputImage, mode: job.mode)
+                let request = ControlRequest(id: job.id, modelID: job.modelID, prompt: job.prompt, negativePrompt: job.negativePrompt, width: job.width, height: job.height, frames: job.frames, steps: job.steps, guidance: job.guidance, seed: job.seed, inputImage: job.inputImage.isEmpty ? nil : job.inputImage, inputVideo: job.inputVideo, extendSeconds: job.extendSeconds, mode: job.mode)
                 try store.writeRequest(request)
                 written.append(job.id)
             }

@@ -227,3 +227,23 @@ app still executes one job at a time. On partial submission, keep all IDs and
 check uncertain receipts before retrying. Agent kits return a manifest directly;
 they do not create native Asset Kits panel records. The panel owns its own saved
 kit groups and export flow. Include Project Look guidance in the agent brief.
+
+## Extend a local video
+
+With the [LTX 2.5 engine and weights installed](ltx-video.md), use `ltx25-fast`.
+For a fresh 20-second clip, omit reference fields and use `frames: 481` at
+`width: 1024`, `height: 576`. For an extension, pass both `inputVideo`
+(an absolute local MP4 or MOV path) and `extendSeconds` (4, 6, 8, 10 or 12).
+Example:
+
+```json
+{
+  "modelID": "ltx25-fast",
+  "prompt": "The camera slowly pans right to reveal the rest of the coastline.",
+  "inputVideo": "/absolute/path/from/video-status/video.mp4",
+  "extendSeconds": 10
+}
+```
+
+The Mac writes a new combined MP4 and keeps the source. A paired phone uses
+its own completed job ID instead of sending file paths.

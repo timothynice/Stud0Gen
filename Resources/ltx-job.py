@@ -1,0 +1,56 @@
+"""Stud0Gen adapter for the pinned, separately installed LTX Desktop runtime."""
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+
+
+def main():
+    backend, models, request_path = [Path(x).resolve(strict=True) for x in sys.argv[1:]]
+    request = json.loads(request_path.read_text())
+    output = Path(request["output"])
+    # Start each job with clean, private settings. In particular, the
+    # user's LTX Desktop account/API settings are never read by Stud0Gen.
+    with tempfile.TemporaryDirectory(prefix="ltx-work-", dir=output.parent) as directory:
+        runtime = Path(directory)
+        (runtime / "models").symlink_to(models, target_is_directory=True)
+        os.environ.update(LTX_APP_DATA_DIR=str(runtime), HF_HUB_OFFLINE="1",
+                          TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1",
+                          HF_HOME=str(runtime / "hf"), HF_HUB_DISABLE_IMPLICIT_TOKEN="1",
+                          LTX_PARALLEL_QUEUE_LANES="0")
+        sys.path.insert(0, str(backend))
+        import ltx2_server
+        from api_types import ExtendRequest, GenerateVideoRequest
+
+        handler = ltx2_server.handler
+        if ltx2_server.DEVICE.type != "mps" or handler.config.force_api_generations:
+            raise RuntimeError("Local Apple Silicon generation is unavailable.")
+        settings = handler.state.app_settings
+        settings.active_ltx_model_id = "ltx-2.5-22b-distilled"
+        settings.use_local_text_encoder = True
+        settings.prompt_enhancer_enabled = False
+        settings.budget_mode = "cautious"
+        settings.seed_locked = True
+        settings.locked_seed = request["seed"]
+        if request.get("inputVideo"):
+            result = handler.extend.run(ExtendRequest(
+                video_path=request["inputVideo"], duration=float(request["extendSeconds"]),
+                mode="end", prompt=request["prompt"]))
+        else:
+            result = handler.video_generation.generate(GenerateVideoRequest(
+                prompt=request["prompt"], model="fast-2.5", duration=request["seconds"],
+                resolution=request["resolution"], aspectRatio=request["aspect"],
+                fps=24, audio=True, seed=request["seed"], imagePath=request.get("inputImage")))
+        path = getattr(result, "video_path", None)
+        if result.status != "complete" or not path:
+            raise RuntimeError("LTX did not finish writing a video.")
+        rendered = Path(path).resolve(strict=True)
+        if not rendered.is_relative_to(runtime.resolve()) or rendered.suffix.lower() != ".mp4":
+            raise RuntimeError("LTX returned an unexpected output path.")
+        shutil.move(rendered, output)
+
+
+if __name__ == "__main__":
+    main()
