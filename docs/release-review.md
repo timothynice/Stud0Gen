@@ -279,3 +279,26 @@ the original library lock, with all 17 history IDs and history digest unchanged.
 Existing app/data and recovery copies are retained. Evidence is under ignored
 `output/full-save-20261210`; final artifacts are under ignored `release/` and
 `Mobile/build/release/20261210112509`.
+
+## December 16 Fast Mac install: LTX companions
+
+Source `b4061a1c868e0c678ef2c110a569ac51bd401b5b` adds the two required
+spatial upscalers to both LTX-2.3 distilled recipes. The standard variant
+completed a real local render through an isolated native app: 512 × 320, nine
+frames at 25 fps, eight steps and AAC audio. FFmpeg decoded the entire MP4
+without errors. All 51 Swift tests and three MCP stdio tests passed.
+
+Developer ID signed Mac 2.2.2 (12) passed strict bundle verification and was
+installed in `/Applications/Stud0Gen.app`. The installed source stamp and
+both catalog entries were verified. An ordinary relaunch reopened the original
+library with the same history digest, 25 entries, 17 existing outputs and
+unchanged model and workspace preferences. A recoverable library, preferences
+and previous-app backup is retained locally.
+
+No phone upload was made. App Store Connect confirmed that build
+`20261216173930` is valid and available to the existing Internal Testing group.
+It supports shared Reach pairing, which the standalone archive path in this
+repository does not currently preserve. The Mac catalog fix serves the existing
+phone build; uploading the standalone archive would regress pairing. The
+provisional archive was stopped. Public downloads, site deployment and Full
+editorial review are deferred.
