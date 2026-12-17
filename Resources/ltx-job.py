@@ -23,12 +23,16 @@ def main():
         sys.path.insert(0, str(backend))
         import ltx2_server
         from api_types import ExtendRequest, GenerateVideoRequest
+        from runtime_config.model_download_specs import resolve_active_ltx_model_id
 
         handler = ltx2_server.handler
         if ltx2_server.DEVICE.type != "mps" or handler.config.force_api_generations:
             raise RuntimeError("Local Apple Silicon generation is unavailable.")
         settings = handler.state.app_settings
-        settings.active_ltx_model_id = "ltx-2.5-22b-distilled"
+        model_id = "ltx-2.5-22b-distilled"
+        if resolve_active_ltx_model_id(handler.config.models_dir, model_id) != model_id:
+            raise RuntimeError("The local LTX 2.5 model bundle is incomplete.")
+        settings.active_ltx_model_id = model_id
         settings.use_local_text_encoder = True
         settings.prompt_enhancer_enabled = False
         settings.budget_mode = "cautious"
@@ -40,7 +44,7 @@ def main():
                 mode="end", prompt=request["prompt"]))
         else:
             result = handler.video_generation.generate(GenerateVideoRequest(
-                prompt=request["prompt"], model="fast-2.5", duration=request["seconds"],
+                prompt=request["prompt"], model="fast", duration=request["seconds"],
                 resolution=request["resolution"], aspectRatio=request["aspect"],
                 fps=24, audio=True, seed=request["seed"], imagePath=request.get("inputImage")))
         path = getattr(result, "video_path", None)
