@@ -30,7 +30,7 @@ def main():
             raise RuntimeError("Local Apple Silicon generation is unavailable.")
         settings = handler.state.app_settings
         model_id = "ltx-2.5-22b-distilled"
-        if resolve_active_ltx_model_id(handler.config.models_dir, model_id) != model_id:
+        if resolve_active_ltx_model_id(models, model_id) != model_id:
             raise RuntimeError("The local LTX 2.5 model bundle is incomplete.")
         settings.active_ltx_model_id = model_id
         settings.use_local_text_encoder = True
