@@ -5,13 +5,13 @@ final class WorkspaceUITests: XCTestCase {
     @MainActor func testOfflineNavigationAndDraftPersistence() throws {
         let app = XCUIApplication(); app.launch()
         XCTAssertTrue(app.buttons["connection-button"].waitForExistence(timeout: 10))
-        app.tabBars.buttons["Library"].tap()
+        tab("Library", in: app).tap()
         XCTAssertTrue(app.staticTexts["Your creations"].exists)
         capture(app, "library-empty")
-        app.tabBars.buttons["Queue"].tap()
+        tab("Queue", in: app).tap()
         XCTAssertTrue(app.staticTexts["On your Mac"].exists)
         capture(app, "queue-empty")
-        app.tabBars.buttons["Studio"].tap()
+        tab("Studio", in: app).tap()
         let prompt = app.textViews["prompt-editor"]
         prompt.tap(); prompt.typeText("A quiet glass sculpture in amber light")
         XCTAssertFalse(app.buttons["Connect your Mac"].exists)
@@ -51,7 +51,7 @@ final class WorkspaceUITests: XCTestCase {
             XCTAssertTrue(generate.isEnabled, "A background read must not disable Generate.")
             Thread.sleep(forTimeInterval: 0.1)
         }
-        app.tabBars.buttons["Queue"].tap()
+        tab("Queue", in: app).tap()
         let heading = app.staticTexts["On your Mac"]
         let frame = heading.frame
         let queueDeadline = Date().addingTimeInterval(9)
@@ -87,9 +87,9 @@ final class WorkspaceUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["On your Mac"].waitForExistence(timeout: 10))
         capture(app, "queue-live")
         // A second deliberate job exercises queue cancellation while the first runs.
-        app.tabBars.buttons["Studio"].tap()
+        tab("Studio", in: app).tap()
         app.buttons["generate-button"].tap()
-        } else { app.tabBars.buttons["Queue"].tap() }
+        } else { tab("Queue", in: app).tap() }
         let cancel = app.buttons["Cancel"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 15))
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: cancel)], timeout: 40) == .completed)
@@ -105,20 +105,20 @@ final class WorkspaceUITests: XCTestCase {
         XCTAssertTrue(download.waitForExistence(timeout: 10)); download.tap()
         XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 60)); capture(app, "result-downloaded")
         app.navigationBars.buttons["Done"].tap()
-        app.tabBars.buttons["Library"].tap(); capture(app, "library-live")
-        app.tabBars.buttons["Studio"].tap(); capture(app, "studio-live")
+        tab("Library", in: app).tap(); capture(app, "library-live")
+        tab("Studio", in: app).tap(); capture(app, "studio-live")
         // Keep the fixture identity but drop the direct-port override to verify discovery and reconnect.
         app.terminate(); app.launchEnvironment = [:]; app.launch()
         let connected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Mac connected'"), object: app.buttons["connection-button"])
         XCTAssertEqual(XCTWaiter.wait(for: [connected], timeout: 45), .completed)
-        app.tabBars.buttons["Library"].tap()
+        tab("Library", in: app).tap()
         let remove = app.buttons["Remove"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 10)); remove.tap()
         let confirmation = app.buttons.matching(identifier: "Remove")
         confirmation.element(boundBy: confirmation.count - 1).tap()
         XCTAssertTrue(app.staticTexts["Room for your imagination"].waitForExistence(timeout: 10))
         app.terminate(); app.launch()
-        app.tabBars.buttons["Library"].tap()
+        tab("Library", in: app).tap()
         XCTAssertTrue(app.staticTexts["Room for your imagination"].waitForExistence(timeout: 10))
         let refreshDeadline = Date().addingTimeInterval(9)
         while Date() < refreshDeadline {
@@ -126,6 +126,10 @@ final class WorkspaceUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.2)
         }
         capture(app, "library-after-removal")
+    }
+    @MainActor private func tab(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        let tabBarButton = app.tabBars.buttons[name]
+        return tabBarButton.exists ? tabBarButton : app.buttons[name].firstMatch
     }
     @MainActor private func capture(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
