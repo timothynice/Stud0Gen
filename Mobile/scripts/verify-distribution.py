@@ -41,11 +41,15 @@ with tempfile.TemporaryDirectory(prefix='studi0gen-distribution-') as temporary:
         assert (app / font).is_file(), f'Missing {font}'
     assert (app / 'Assets.car').is_file()
     assert not (app / 'PlugIns').exists(), 'Test bundle leaked into distribution'
-    for binary in [app / info['CFBundleExecutable']] + list(app.glob('*.dylib')):
+    executable = app / info['CFBundleExecutable']
+    product_bytes = executable.read_bytes()
+    assert b'workspaceManualDisconnect' in product_bytes, 'Expected the standalone workspace executable'
+    assert b'design.timothynice.reach.shared-pairing' in product_bytes, 'Shared pairing is missing from the executable'
+    for binary in [executable] + list(app.glob('*.dylib')):
         data = binary.read_bytes()
-        for forbidden in [b'--integration-review', b'review-pairing.txt', b'STUDIO_REVIEW_PORT', b'--ui-preview']:
-            assert forbidden not in data, f'Debug hook found in {binary.name}'
+        for forbidden in [b'--integration-review', b'review-pairing.txt', b'STUDIO_REVIEW_PORT', b'--ui-preview', b'Stud0Gen integration test.']:
+            assert forbidden not in data, f'Debug hook or integration harness found in {binary.name}'
     print(f"Verified {info['CFBundleDisplayName']} {info['CFBundleShortVersionString']} ({info['CFBundleVersion']})")
-    print('App Store provisioning, signature, disabled debugging, privacy manifest, fonts and production-only resources passed.')
+    print('App Store provisioning, shared pairing, standalone workspace, signature, privacy manifest and resources passed.')
 (release / 'verified-ipa.txt').write_text(str(ipa) + '\n')
 print(f'IPA: {ipa}')

@@ -1,5 +1,27 @@
 # Studi0Gen TestFlight
 
+## Redesigned companion with shared pairing
+
+Build `1.0.0 (20261216204306)` comes from product commit `e8c3524` and
+ReachKit commit `2020c10`. It replaces the integration harness shipped as
+`20261216173930` under the same bundle identifier.
+
+The iPhone simulator paired with a Reach host first, then Stud0Gen reused that
+identity over Bonjour without a second code. The test verified the companion
+could not control the desktop, respected explicit disconnect, and removed a Mac
+from the list after the pairing was cleared. Eight iPhone tests and one UI
+navigation check on each of iPhone and iPad passed. Two opt-in tests requiring
+the live generation fixture were skipped.
+
+The App Store export passed signing and provisioning verification, including the
+shared Reach keychain group and a check that the integration harness was absent.
+App Store Connect build `4bd8a265-56da-43a6-9063-fe18385ff14a` is `VALID` and
+`IN_BETA_TESTING`. Membership in the existing Internal Testing group and its one
+tester were verified. Physical-device installation and reconnect have not yet
+been verified.
+
+## December 9 release
+
 - App Store Connect app: `6845322017` (Studi0Gen).
 - Bundle: `design.timothynice.stud0gen.ios`.
 - Version: `1.0.0`; build: `20261209210500`.
@@ -10,12 +32,13 @@
 - Manage: https://appstoreconnect.apple.com/apps/6845322017/testflight
 - External/public beta testing and App Store review have not been submitted.
 
-## First use
+## First use with shared pairing
 
-Keep your Mac awake with Studi0Gen and the services-capable Reach Mac build
-running. Disconnect Reach mobile if it already occupies the host connection.
-Open Studi0Gen on your phone, connect to your Mac, compare both pairing codes,
-and approve generation and transfer access in Reach on the Mac.
+Keep your Mac awake with Stud0Gen and Reach running. If your Mac isn’t listed in
+Stud0Gen, open Reach on the phone to publish its existing pairing or pair there
+for the first time. Disconnect Reach’s remote desktop session on the phone, then
+open Stud0Gen and select your Mac. If generation access is disabled, turn on
+Stud0Gen access for paired phones in Reach on the Mac.
 
 Create in Studio, follow progress in Queue, and download completed originals in
 Library. Share or Save to Photos explicitly. Generation continues when the phone
