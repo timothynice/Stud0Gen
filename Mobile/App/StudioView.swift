@@ -17,6 +17,7 @@ struct StudioView: View {
     @FocusState private var editing: Bool
     private var lastResult: MobileJob? { store.completedJobs.first { store.localURL($0) != nil } }
     private var extending: Bool { store.draft.sourceJobID != nil }
+    private var referenceUnsupported: Bool { store.model?.supportsInputImage == false }
     private var fps: Int { store.model?.fps ?? GenerationPresets.frameRate(store.draft.modelID) }
     var body: some View {
         let referenceTitle = store.reference == nil ? "Reference" : "Reference added"
@@ -77,7 +78,8 @@ struct StudioView: View {
                                         .padding(.horizontal, 12).frame(minHeight: 44)
                                         .background(StudioTheme.raised, in: Capsule())
                                         .contentShape(Capsule())
-                                }.accessibilityIdentifier("reference-button")
+                                }.disabled(referenceUnsupported)
+                                    .accessibilityIdentifier("reference-button")
                             }
                             Button { showSettings = true } label: {
                                 Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).background(StudioTheme.raised, in: Capsule())
@@ -102,17 +104,19 @@ struct StudioView: View {
                                 Button { store.reference = nil; photo = nil } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }.accessibilityLabel("Remove reference")
                             }
                         }
-                        if !extending, store.reference != nil {
-                            if let model = store.model, !model.supportsInputImage {
-                                Text("\(model.name) doesn’t use reference images. Choose a compatible model or remove the reference.")
+                        if !extending, let model = store.model, referenceUnsupported {
+                            Text("\(model.name) doesn’t support reference images.")
+                                .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
+                            if store.reference != nil {
+                                Text("Choose a compatible model or remove the reference before generating.")
                                     .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
                                 Button("Choose a compatible model") {
                                     choosingReferenceModel = true; showModels = true
                                 }.font(StudioTheme.font(12, weight: .medium)).frame(minHeight: 44)
-                            } else if store.model == nil {
-                                Text("Connect to your Mac to use this reference.")
-                                    .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
                             }
+                        } else if !extending && store.reference != nil && store.model == nil {
+                            Text("Connect to your Mac to use this reference.")
+                                .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
                         }
                     }
                 }
@@ -239,6 +243,7 @@ struct GenerationSettings: View {
     @Environment(\.dismiss) private var dismiss
     private var fps: Int { store.model?.fps ?? GenerationPresets.frameRate(store.draft.modelID) }
     private var extending: Bool { store.draft.sourceJobID != nil }
+    private var referenceUnsupported: Bool { store.model?.supportsInputImage == false }
     private var recipe: String { store.model?.recipeID ?? store.draft.modelID }
     private var isLTX25: Bool { recipe == GenerationPresets.ltx25 }
     private var canvasPresets: [String] {

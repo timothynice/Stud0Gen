@@ -94,6 +94,16 @@ final class WorkspaceStore: ObservableObject {
         if isPreview {
             let host = String(repeating: "0", count: 64)
             hostID = host
+            if ProcessInfo.processInfo.environment["STUDIO_REVIEW_REFERENCE_CATALOG"] == "1" {
+                let catalog = Data("""
+                [{"id":"ernie-turbo","name":"ERNIE Image Turbo","mediaKind":"image","supportsInputImage":false,"defaultWidth":512,"defaultHeight":512,"defaultFrames":1,"defaultSteps":4,"defaultGuidance":1},
+                 {"id":"sdxl","name":"SDXL","mediaKind":"image","supportsInputImage":true,"defaultWidth":512,"defaultHeight":512,"defaultFrames":1,"defaultSteps":4,"defaultGuidance":7}]
+                """.utf8)
+                if let fixture = try? JSONDecoder().decode([ReachRemoteModel].self, from: catalog), let unsupported = fixture.first {
+                    models = fixture
+                    draft.apply(unsupported)
+                }
+            }
             let image = ReachGenerationRequest(modelID: "sdxl", prompt: "Tall watercolor", frames: 49)
             let video = ReachGenerationRequest(modelID: "h3", prompt: "An animated shoreline", frames: 22)
             jobs = [(image, "png"), (video, "mp4")].map { request, ext in

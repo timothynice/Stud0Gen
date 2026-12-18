@@ -46,6 +46,27 @@ final class WorkspaceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Choose from Files"].exists)
     }
 
+    @MainActor func testReferenceAvailabilityFollowsSelectedModel() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-preview"]
+        app.launchEnvironment["STUDIO_REVIEW_REFERENCE_CATALOG"] = "1"
+        app.launch()
+        let reference = app.buttons["reference-button"]
+        XCTAssertTrue(reference.waitForExistence(timeout: 10))
+        XCTAssertFalse(reference.isEnabled)
+        XCTAssertTrue(app.staticTexts["ERNIE Image Turbo doesn’t support reference images."].exists)
+        XCTAssertTrue(app.buttons["settings-button"].isEnabled)
+
+        app.buttons["choose-model"].tap()
+        app.buttons["model-sdxl"].tap()
+        app.navigationBars.buttons["Done"].tap()
+        XCTAssertTrue(reference.isEnabled)
+        if !reference.isHittable { app.swipeUp() }
+        reference.tap()
+        XCTAssertTrue(app.buttons["Choose from Photos"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Choose from Files"].exists)
+    }
+
     @MainActor func testOfflineNavigationAndDraftPersistence() throws {
         let app = XCUIApplication(); app.launch()
         XCTAssertTrue(app.buttons["connection-button"].waitForExistence(timeout: 10))
