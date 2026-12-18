@@ -51,7 +51,10 @@ final class WorkspaceStore: ObservableObject {
     @Published var reference: Data?
     @Published var selectedTab = 0
     var connected: Bool { peer.connected }
-    var canGenerate: Bool { connected && authorized && !busy && model != nil && !jobs.contains(where: { !$0.confirmed }) }
+    var canGenerate: Bool {
+        connected && authorized && !busy && model != nil &&
+        (reference == nil || model?.supportsInputImage == true) && !jobs.contains(where: { !$0.confirmed })
+    }
     var model: ReachRemoteModel? { models.first { $0.id == draft.modelID && $0.mediaKind.lowercased() == draft.kind } }
     var activeJobs: [MobileJob] { jobs.filter { $0.active } }
     var completedJobs: [MobileJob] {
@@ -399,7 +402,7 @@ final class WorkspaceStore: ObservableObject {
                !jobs.contains(where: { $0.id == source && $0.hasResult && $0.isVideo }) {
                 throw WorkspaceError.message("This source video is no longer available on the connected Mac.")
             }
-            let data = draft.sourceJobID == nil && model?.supportsInputImage == true ? reference : nil
+            let data = draft.sourceJobID == nil ? reference : nil
             let request = try draft.request(referenceID: data == nil ? nil : UUID())
             if let data { try files.write(data, to: files.reference(hostID: hostID, id: request.id)) }
             let record = MobileJob(request: request, status: ReachRemoteJob(id: request.id, state: "Pending", detail: "Submission not yet confirmed. Resume this request if the connection is interrupted."), createdAt: Date(), confirmed: false, startedOnThisDevice: true)

@@ -10,6 +10,8 @@ struct StudioView: View {
     @State private var showModels = false
     @State private var showSettings = false
     @State private var showFiles = false
+    @State private var showPhotos = false
+    @State private var choosingReferenceModel = false
     @State private var photo: PhotosPickerItem?
     @State private var showResult: MobileJob?
     @FocusState private var editing: Bool
@@ -37,12 +39,11 @@ struct StudioView: View {
                     }.pickerStyle(.segmented).onChange(of: store.draft.kind) { _, kind in
                         if store.model == nil, let model = store.models.first(where: { $0.mediaKind.lowercased() == kind }) {
                             store.draft.apply(model)
-                            if !model.supportsInputImage { store.reference = nil; photo = nil }
                         }
                     }
                     canvas
                     HStack(spacing: 8) {
-                        Button { showModels = true } label: {
+                        Button { choosingReferenceModel = false; showModels = true } label: {
                             HStack(spacing: 6) { Text(store.model?.name ?? "Choose model").lineLimit(1); Image(systemName: "chevron.down").font(.caption2) }
                                 .font(StudioTheme.font(12, weight: .medium)).padding(.horizontal, 12).padding(.vertical, 10)
                                 .background(StudioTheme.raised, in: Capsule())
@@ -66,11 +67,18 @@ struct StudioView: View {
                                 .accessibilityLabel("Prompt").accessibilityIdentifier("prompt-editor")
                         }
                         HStack(spacing: 8) {
-                            if !extending { PhotosPicker(selection: $photo, matching: .images) {
-                                Label(referenceTitle, systemImage: "photo.badge.plus")
-                                    .font(StudioTheme.font(11, weight: .medium))
-                                    .padding(10).background(StudioTheme.raised, in: Capsule())
-                            }.disabled(store.model?.supportsInputImage != true) }
+                            if !extending {
+                                Menu {
+                                    Button("Choose from Photos", systemImage: "photo.on.rectangle") { showPhotos = true }
+                                    Button("Choose from Files", systemImage: "folder") { showFiles = true }
+                                } label: {
+                                    Label(referenceTitle, systemImage: "photo.badge.plus")
+                                        .font(StudioTheme.font(11, weight: .medium))
+                                        .padding(.horizontal, 12).frame(minHeight: 44)
+                                        .background(StudioTheme.raised, in: Capsule())
+                                        .contentShape(Capsule())
+                                }.accessibilityIdentifier("reference-button")
+                            }
                             Button { showSettings = true } label: {
                                 Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).background(StudioTheme.raised, in: Capsule())
                             }.accessibilityLabel("Generation settings").accessibilityIdentifier("settings-button")
@@ -87,14 +95,24 @@ struct StudioView: View {
                         }
                         if !extending, let reference = store.reference, let image = UIImage(data: reference) {
                             HStack(spacing: 12) {
-                                Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 10))
+                                Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10)).allowsHitTesting(false)
                                 Text("Reference image").font(StudioTheme.font(12))
                                 Spacer()
                                 Button { store.reference = nil; photo = nil } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }.accessibilityLabel("Remove reference")
                             }
                         }
-                        if !extending && store.model?.supportsInputImage == true {
-                            Button("Choose reference from Files") { showFiles = true }.font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
+                        if !extending, store.reference != nil {
+                            if let model = store.model, !model.supportsInputImage {
+                                Text("\(model.name) doesn’t use reference images. Choose a compatible model or remove the reference.")
+                                    .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
+                                Button("Choose a compatible model") {
+                                    choosingReferenceModel = true; showModels = true
+                                }.font(StudioTheme.font(12, weight: .medium)).frame(minHeight: 44)
+                            } else if store.model == nil {
+                                Text("Connect to your Mac to use this reference.")
+                                    .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
+                            }
                         }
                     }
                 }
@@ -127,14 +145,18 @@ struct StudioView: View {
                 }.padding(.horizontal, 20).background(StudioTheme.background)
             }
         }
-        .sheet(isPresented: $showModels) { ModelPicker() }
+        .sheet(isPresented: $showModels) { ModelPicker(requiresReference: choosingReferenceModel) }
         .sheet(isPresented: $showSettings) { GenerationSettings() }
         .sheet(item: $showResult) { ResultView(record: $0) }
-        .onChange(of: photo) { _, item in
-            Task {
-                do { if let data = try await item?.loadTransferable(type: Data.self) { try store.setReference(data) } }
-                catch { store.error = error.localizedDescription }
-            }
+        .photosPicker(isPresented: $showPhotos, selection: $photo, matching: .images)
+        .task(id: photo) {
+            guard let item = photo else { return }
+            defer { if !Task.isCancelled && photo == item { photo = nil } }
+            do {
+                if let data = try await item.loadTransferable(type: Data.self), !Task.isCancelled {
+                    try store.setReference(data)
+                }
+            } catch { if !Task.isCancelled { store.error = error.localizedDescription } }
         }
         .fileImporter(isPresented: $showFiles, allowedContentTypes: [.image]) { result in
             do {
@@ -142,6 +164,7 @@ struct StudioView: View {
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 guard size <= 20 * 1024 * 1024 else { throw WorkspaceError.message("Choose a reference under 20 MB.") }
                 try store.setReference(Data(contentsOf: url))
+                photo = nil
             } catch { store.error = error.localizedDescription }
         }
     }
@@ -167,20 +190,27 @@ struct StudioView: View {
 }
 
 struct ModelPicker: View {
+    let requiresReference: Bool
     @EnvironmentObject private var store: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
+    private var choices: [ReachRemoteModel] {
+        store.models.filter { $0.mediaKind.lowercased() == store.draft.kind && (!requiresReference || $0.supportsInputImage) }
+    }
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
                     Text("Tap a model to use it. Tap it again or swipe down to close.").font(StudioTheme.font(12)).foregroundStyle(StudioTheme.muted).frame(maxWidth: .infinity, alignment: .leading)
                     if store.models.isEmpty { EmptyWorkspace(symbol: "externaldrive", title: "Your Mac has the models", detail: "Connect and approve access to load the model catalog.") }
-                    ForEach(store.models.filter { $0.mediaKind.lowercased() == store.draft.kind }) { model in
+                    if requiresReference && !store.models.isEmpty && choices.isEmpty {
+                        EmptyWorkspace(symbol: "photo", title: "No compatible model", detail: "Try the other output type or remove the reference.")
+                    }
+                    ForEach(choices) { model in
                         Button {
                             if store.draft.modelID == model.id { dismiss() }
                             else {
                                 store.draft.apply(model)
-                                if !model.supportsInputImage { store.reference = nil }
+                                if requiresReference { dismiss() }
                             }
                         } label: {
                             StudioCard {

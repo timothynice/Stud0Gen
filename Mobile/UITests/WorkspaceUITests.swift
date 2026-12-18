@@ -34,6 +34,18 @@ final class WorkspaceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Video, An animated shoreline, on Mac"].exists)
     }
 
+    @MainActor func testReferenceMenuOpensWithoutMacCatalog() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-preview"]
+        app.launch()
+        let reference = app.buttons["reference-button"]
+        XCTAssertTrue(reference.waitForExistence(timeout: 10))
+        if !reference.isHittable { app.swipeUp() }
+        reference.tap()
+        XCTAssertTrue(app.buttons["Choose from Photos"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Choose from Files"].exists)
+    }
+
     @MainActor func testOfflineNavigationAndDraftPersistence() throws {
         let app = XCUIApplication(); app.launch()
         XCTAssertTrue(app.buttons["connection-button"].waitForExistence(timeout: 10))
