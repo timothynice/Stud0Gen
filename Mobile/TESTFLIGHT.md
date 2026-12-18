@@ -1,5 +1,18 @@
 # Studi0Gen TestFlight
 
+## Reference picker
+
+Build `1.0.0 (20261218163656)` uses product commit `6f69ebe`. Reference opens a
+Photos or Files menu before the phone connects to a Mac. The draft keeps the
+reference when switching models, and generation waits for a compatible model
+or removal of the reference.
+
+Nine signed iPhone simulator unit tests and the Reference menu UI regression
+passed. The App Store export passed provisioning, pairing entitlement,
+signature, source stamp and privacy checks. This was a phone-only update. App Store Connect build
+`50e89704-6b0a-4724-8e2d-e0bd79812a0c` is `VALID` and `IN_BETA_TESTING` in the
+existing Internal Testing group with beta notes and one tester.
+
 ## Phone media and downloads
 
 Build `1.0.0 (20261217205131)` uses product commit `e0476db` and ReachKit
