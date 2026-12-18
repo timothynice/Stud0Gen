@@ -2,6 +2,38 @@ import XCTest
 
 final class WorkspaceUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
+    @MainActor func testTallPreviewDoesNotInterceptVideoAndLibraryUsesFileType() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-preview"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Open last downloaded result"].waitForExistence(timeout: 10))
+        let video = app.segmentedControls.buttons["Video"]
+        video.tap()
+        XCTAssertTrue(video.isSelected)
+        XCTAssertFalse(app.navigationBars["Your image"].exists)
+
+        tab("Queue", in: app).tap()
+        XCTAssertTrue(app.staticTexts["Ready when you are"].exists)
+        XCTAssertFalse(app.staticTexts["Tall watercolor"].exists)
+
+        tab("Library", in: app).tap()
+        app.segmentedControls.buttons["Images"].tap()
+        let image = app.buttons["Image, Tall watercolor, saved on this device"]
+        XCTAssertTrue(image.exists)
+        XCTAssertFalse(app.staticTexts["An animated shoreline"].exists)
+        image.tap()
+        XCTAssertTrue(app.navigationBars["Your image"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons["Done"].tap()
+        app.buttons["Remove"].firstMatch.tap()
+        let confirmation = app.alerts["Remove from this device?"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        XCTAssertTrue(confirmation.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Tall watercolor'")).firstMatch.exists)
+        confirmation.buttons["Keep"].tap()
+        XCTAssertTrue(image.exists)
+        app.segmentedControls.buttons["Videos"].tap()
+        XCTAssertTrue(app.buttons["Video, An animated shoreline, on Mac"].exists)
+    }
+
     @MainActor func testOfflineNavigationAndDraftPersistence() throws {
         let app = XCUIApplication(); app.launch()
         XCTAssertTrue(app.buttons["connection-button"].waitForExistence(timeout: 10))
@@ -95,17 +127,15 @@ final class WorkspaceUITests: XCTestCase {
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: cancel)], timeout: 40) == .completed)
         cancel.tap()
         app.buttons["Cancel generation"].tap()
-        XCTAssertTrue(app.staticTexts["Cancelled"].waitForExistence(timeout: 20))
-        capture(app, "queue-cancelled")
+        XCTAssertFalse(app.staticTexts["Finished"].exists)
         XCUIDevice.shared.press(.home); app.activate()
-        let view = app.buttons.matching(NSPredicate(format: "label CONTAINS 'View & download'")).firstMatch
-        XCTAssertTrue(view.waitForExistence(timeout: 420), "Mac generation should complete without a duplicate submission after foreground reconnect.")
-        capture(app, "queue-completed"); view.tap()
-        let download = app.buttons["Download result"]
-        XCTAssertTrue(download.waitForExistence(timeout: 10)); download.tap()
-        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 60)); capture(app, "result-downloaded")
+        tab("Library", in: app).tap()
+        let view = app.buttons.matching(NSPredicate(format: "label CONTAINS 'saved on this device'")).firstMatch
+        XCTAssertTrue(view.waitForExistence(timeout: 420), "The completed image should download automatically after reconnect.")
+        view.tap()
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 10)); capture(app, "result-downloaded")
         app.navigationBars.buttons["Done"].tap()
-        tab("Library", in: app).tap(); capture(app, "library-live")
+        capture(app, "library-live")
         tab("Studio", in: app).tap(); capture(app, "studio-live")
         // Keep the fixture identity but drop the direct-port override to verify discovery and reconnect.
         app.terminate(); app.launchEnvironment = [:]; app.launch()
@@ -114,8 +144,9 @@ final class WorkspaceUITests: XCTestCase {
         tab("Library", in: app).tap()
         let remove = app.buttons["Remove"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 10)); remove.tap()
-        let confirmation = app.buttons.matching(identifier: "Remove")
-        confirmation.element(boundBy: confirmation.count - 1).tap()
+        let confirmation = app.alerts["Remove from this device?"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        confirmation.buttons["Remove"].tap()
         XCTAssertTrue(app.staticTexts["Room for your imagination"].waitForExistence(timeout: 10))
         app.terminate(); app.launch()
         tab("Library", in: app).tap()

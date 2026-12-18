@@ -1,5 +1,6 @@
 import XCTest
 import ReachKit
+import CryptoKit
 @testable import Studi0Gen
 
 final class WorkspaceTests: XCTestCase {
@@ -24,6 +25,14 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertNotEqual(files.output(hostID: "host-a", job: record), files.output(hostID: "host-b", job: record))
         record.status.resultExtension = "../../secret"
         XCTAssertNil(files.output(hostID: "host-a", job: record))
+    }
+    func testResultExtensionWinsOverLegacyFrameCount() {
+        let request = ReachGenerationRequest(modelID: "sdxl", prompt: "Watercolor", frames: 49)
+        var record = MobileJob(request: request, status: ReachRemoteJob(id: request.id, state: "Completed", detail: "", hasResult: true, resultExtension: "png"), createdAt: Date(), confirmed: true)
+        XCTAssertFalse(record.isVideo)
+        XCTAssertFalse(record.active)
+        record.status.resultExtension = "mp4"
+        XCTAssertTrue(record.isVideo)
     }
     func testEmptySeedCreatesExplicitRandomSeedAndRejectsOverflow() throws {
         var draft = validDraft()
@@ -110,6 +119,41 @@ final class WorkspaceTests: XCTestCase {
         reach.disconnect()
         try await waitForPairing("Reach frees the host connection") { !host.hasActiveTransport }
 
+        let existing = ReachGenerationRequest(modelID: "sdxl", prompt: "Existing Mac result", frames: 1)
+        let bytes = Data([5, 8, 13, 21])
+        let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        let catalog = Data("""
+        [{"id":"sdxl","name":"SDXL","mediaKind":"image","supportsInputImage":false,"defaultWidth":512,"defaultHeight":512,"defaultFrames":1,"defaultSteps":4,"defaultGuidance":7},
+         {"id":"h3","name":"H3","mediaKind":"video","supportsInputImage":false,"defaultWidth":512,"defaultHeight":512,"defaultFrames":22,"defaultSteps":4,"defaultGuidance":1}]
+        """.utf8)
+        var submitted: [ReachGenerationRequest] = []
+        func completed(_ request: ReachGenerationRequest) -> ReachRemoteJob {
+            ReachRemoteJob(id: request.id, state: "Completed", detail: "", hasResult: true,
+                resultExtension: request.modelID == "h3" ? "mp4" : "png")
+        }
+        host.onMessage = { message in
+            guard case .serviceRequest(let call) = message else { return }
+            do {
+                let encoder = JSONEncoder()
+                let body: Data
+                switch call.operation {
+                case "access": body = try encoder.encode(ReachServiceAccess(scopes: ReachServiceScope.allCases, macLibraryAvailable: true))
+                case "models": body = catalog
+                case "jobs": body = try encoder.encode(submitted.map { ReachRemoteJobSummary(request: $0, job: completed($0)) })
+                case "macLibrary": body = try encoder.encode(ReachMacLibraryPage(results: [ReachRemoteJobSummary(request: existing, job: completed(existing))], nextOffset: nil))
+                case "submit":
+                    let request = try JSONDecoder().decode(ReachGenerationRequest.self, from: call.body)
+                    submitted.append(request)
+                    body = try encoder.encode(ReachRemoteJob(id: request.id, state: "Queued", detail: ""))
+                case "download":
+                    body = try encoder.encode(ReachDownloadChunk(offset: 0, total: bytes.count, data: bytes, sha256: digest))
+                default:
+                    host.send(.serviceResponse(.init(id: call.id, error: "Unknown fixture request"))); return
+                }
+                host.send(.serviceResponse(.init(id: call.id, body: body)))
+            } catch { host.send(.serviceResponse(.init(id: call.id, error: error.localizedDescription))) }
+        }
+
         studio.activate()
         XCTAssertEqual(studio.savedMacs.map(\.id), [mac.id])
         XCTAssertTrue(studio.peer.reuseReachPhonePairing)
@@ -119,6 +163,25 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(host.remoteServiceOnly)
         XCTAssertFalse(host.supportsDesktopControl)
         XCTAssertFalse(studio.peer.requiresApproval)
+
+        try await waitForPairing("catalog becomes ready") { studio.canGenerate }
+        await studio.browseMacLibrary()
+        XCTAssertEqual(studio.completedJobs.first?.id, existing.id)
+        for kind in ["image", "video"] {
+            studio.draft.apply(try XCTUnwrap(studio.models.first { $0.mediaKind == kind }))
+            studio.draft.prompt = "Started on phone: \(kind)"
+            await studio.generate()
+            XCTAssertEqual(studio.activeJobs.count, 1)
+            await studio.refresh()
+            XCTAssertTrue(studio.activeJobs.isEmpty)
+            let result = try XCTUnwrap(studio.completedJobs.first { $0.request.prompt == "Started on phone: \(kind)" })
+            XCTAssertEqual(result.isVideo, kind == "video")
+            XCTAssertEqual(try Data(contentsOf: XCTUnwrap(studio.localURL(result))), bytes)
+        }
+        let macResult = try XCTUnwrap(studio.completedJobs.first { $0.id == existing.id })
+        XCTAssertNil(studio.localURL(macResult))
+        let downloaded = await studio.download(macResult)
+        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(downloaded)), bytes)
 
         studio.disconnect()
         studio.activate()

@@ -35,7 +35,10 @@ struct StudioView: View {
                     Picker("Output type", selection: $store.draft.kind) {
                         Text("Image").tag("image"); Text("Video").tag("video")
                     }.pickerStyle(.segmented).onChange(of: store.draft.kind) { _, kind in
-                        if let model = store.models.first(where: { $0.mediaKind.lowercased() == kind }) { store.draft.apply(model) }
+                        if store.model == nil, let model = store.models.first(where: { $0.mediaKind.lowercased() == kind }) {
+                            store.draft.apply(model)
+                            if !model.supportsInputImage { store.reference = nil; photo = nil }
+                        }
                     }
                     canvas
                     HStack(spacing: 8) {
@@ -146,7 +149,7 @@ struct StudioView: View {
         ZStack(alignment: .topLeading) {
             if let record = lastResult, let url = store.localURL(record) {
                 Button { showResult = record } label: {
-                    MediaThumbnail(url: url, video: record.isVideo).frame(maxWidth: .infinity).aspectRatio(1.45, contentMode: .fit).clipped()
+                    MediaThumbnail(url: url, video: record.isVideo).aspectRatio(1.45, contentMode: .fit).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Open last downloaded result")
                 Text("Last saved result").font(StudioTheme.font(10, weight: .medium)).padding(.horizontal, 10).padding(.vertical, 7)
                     .background(.black.opacity(0.7), in: Capsule()).padding(12).allowsHitTesting(false)
@@ -159,7 +162,7 @@ struct StudioView: View {
                 }.padding(24).frame(maxWidth: .infinity).frame(minHeight: 220)
             }
         }.background(StudioTheme.surface).clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(StudioTheme.line))
+            .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(StudioTheme.line).allowsHitTesting(false) }
     }
 }
 

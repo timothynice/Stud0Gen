@@ -68,8 +68,17 @@ struct MobileJob: Codable, Identifiable {
     var status: ReachRemoteJob
     var createdAt: Date
     var confirmed: Bool
+    // Optional for compatibility with history saved before provenance was tracked.
+    var startedOnThisDevice: Bool? = nil
+    var macLibraryItem: Bool? = nil
     var id: UUID { request.id }
-    var isVideo: Bool { status.resultExtension == "mp4" || request.frames != nil }
+    var isVideo: Bool {
+        switch status.resultExtension?.lowercased() {
+        case "png": return false
+        case "mp4": return true
+        default: return request.sourceJobID != nil || (request.frames ?? 0) > 1
+        }
+    }
     var hasResult: Bool { status.hasResult }
     var active: Bool { !status.isTerminal }
 }
@@ -79,14 +88,16 @@ struct WorkspaceFiles {
     let root: URL
     func folder(hostID: String) -> URL { root.appendingPathComponent(hostID, isDirectory: true) }
     func output(hostID: String, job: MobileJob) -> URL? {
-        guard let ext = job.status.resultExtension, ["png", "mp4"].contains(ext) else { return nil }
+        guard let ext = job.status.resultExtension?.lowercased(), ["png", "mp4"].contains(ext) else { return nil }
         return folder(hostID: hostID).appendingPathComponent("\(job.id.uuidString).\(ext)")
     }
     func reference(hostID: String, id: UUID) -> URL { folder(hostID: hostID).appendingPathComponent("reference-\(id.uuidString).png") }
     func removeCopies(hostID: String, job: MobileJob) throws {
         // Always consider both known result types, even if a status no longer advertises one.
-        let urls = ["png", "mp4"].map { folder(hostID: hostID).appendingPathComponent("\(job.id.uuidString).\($0)") }
-            + [reference(hostID: hostID, id: job.id)]
+        let urls = ["png", "mp4"].flatMap { ext -> [URL] in
+            let output = folder(hostID: hostID).appendingPathComponent("\(job.id.uuidString).\(ext)")
+            return [output, output.appendingPathExtension("part")]
+        } + [reference(hostID: hostID, id: job.id)]
         for url in urls where FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
         }

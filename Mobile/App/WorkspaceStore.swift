@@ -29,12 +29,17 @@ final class WorkspaceStore: ObservableObject {
     private var initialRelay: ReachRelayConfiguration?
     private var selectedMac: SavedMac?
     private var retryCount = 0
+    private var olderPollIndex = 0
+    private var automaticRetryAfter: [UUID: Date] = [:]
     @Published private(set) var savedMacs: [SavedMac] = []
     @Published private(set) var hostID: String?
     @Published private(set) var hostName = "Your Mac"
     @Published private(set) var models: [ReachRemoteModel] = []
     @Published private(set) var jobs: [MobileJob] = []
     @Published private(set) var authorized = false
+    @Published private(set) var macLibraryAvailable = false
+    @Published private(set) var macLibraryOffset: Int?
+    @Published private(set) var macLibraryLoaded = false
     @Published private(set) var busy = false
     @Published private(set) var transferProgress: Double?
     @Published private(set) var activity = ""
@@ -49,11 +54,20 @@ final class WorkspaceStore: ObservableObject {
     var canGenerate: Bool { connected && authorized && !busy && model != nil && !jobs.contains(where: { !$0.confirmed }) }
     var model: ReachRemoteModel? { models.first { $0.id == draft.modelID && $0.mediaKind.lowercased() == draft.kind } }
     var activeJobs: [MobileJob] { jobs.filter { $0.active } }
-    var completedJobs: [MobileJob] { jobs.filter { $0.hasResult } }
+    var completedJobs: [MobileJob] {
+        jobs.filter { $0.hasResult && ($0.macLibraryItem != true || macLibraryAvailable || localURL($0) != nil) }
+    }
     var stateText: String { connected ? (authorized ? "Mac connected" : "Approve access on Mac") : peer.state }
 
     init(root: URL? = nil) {
-        files = WorkspaceFiles(root: root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Studi0Gen/Workspace", isDirectory: true))
+        let defaultRoot = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Studi0Gen/Workspace", isDirectory: true)
+        #if DEBUG
+        let isPreview = CommandLine.arguments.contains("--ui-preview")
+        files = WorkspaceFiles(root: root ?? (isPreview ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) : defaultRoot))
+        #else
+        files = WorkspaceFiles(root: root ?? defaultRoot)
+        #endif
         peer = ReachPeer(role: .client, name: "Studi0Gen · \(UIDevice.current.name)", storageNamespace: "design.timothynice.studi0gen.mobile.identity")
         peer.serviceOnly = true
         #if DEBUG
@@ -74,6 +88,22 @@ final class WorkspaceStore: ObservableObject {
         }
         restoreSelection()
         #if DEBUG
+        if isPreview {
+            let host = String(repeating: "0", count: 64)
+            hostID = host
+            let image = ReachGenerationRequest(modelID: "sdxl", prompt: "Tall watercolor", frames: 49)
+            let video = ReachGenerationRequest(modelID: "h3", prompt: "An animated shoreline", frames: 22)
+            jobs = [(image, "png"), (video, "mp4")].map { request, ext in
+                MobileJob(request: request, status: ReachRemoteJob(id: request.id, state: "Completed", detail: "",
+                    hasResult: true, resultExtension: ext), createdAt: Date(), confirmed: true)
+            }
+            let format = UIGraphicsImageRendererFormat(); format.scale = 1
+            let bytes = UIGraphicsImageRenderer(size: CGSize(width: 100, height: 500), format: format).pngData { context in
+                UIColor.systemOrange.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 100, height: 500))
+            }
+            if let url = files.output(hostID: host, job: jobs[0]) { try? files.write(bytes, to: url) }
+        }
         if CommandLine.arguments.contains("--integration-review") {
             reviewObservation = peer.$pairingCode.sink { code in
                 guard let code else { return }
@@ -183,6 +213,7 @@ final class WorkspaceStore: ObservableObject {
         jobs = files.load([MobileJob].self, name: "jobs.json", hostID: mac.id) ?? []
         let removed = Set(files.load([UUID].self, name: "removed-jobs.json", hostID: mac.id) ?? [])
         jobs.removeAll { removed.contains($0.id) }
+        automaticRetryAfter.removeAll()
         models = []; error = nil; notice = nil
         Task { await refresh() }; startPolling()
     }
@@ -197,6 +228,7 @@ final class WorkspaceStore: ObservableObject {
     private func disconnected() {
         sessionID = UUID(); refreshID = nil; connection.disconnected(); operationID = nil
         authorized = false; busy = false; transferProgress = nil; activity = ""
+        macLibraryAvailable = false; macLibraryOffset = nil; macLibraryLoaded = false
         if wantsConnection && foreground { scheduleRetry() }
     }
     private func scheduleRetry() {
@@ -258,6 +290,17 @@ final class WorkspaceStore: ObservableObject {
             let access = try await connection.access(); try requireSession(session)
             let permitted = Set(access.scopes).isSuperset(of: ReachServiceScope.allCases)
             if authorized != permitted { authorized = permitted }
+            let share = permitted && access.macLibraryAvailable == true
+            if macLibraryAvailable != share {
+                macLibraryAvailable = share; macLibraryOffset = nil; macLibraryLoaded = false
+                if !share, let hostID {
+                    jobs.removeAll { job in
+                        guard job.macLibraryItem == true else { return false }
+                        return files.output(hostID: hostID, job: job).map { !FileManager.default.fileExists(atPath: $0.path) } ?? true
+                    }
+                    try saveJobs()
+                }
+            }
             guard authorized else { return }
             if includeCatalog || models.isEmpty {
                 let catalog = try await connection.request("models", ReachServiceAccess(scopes: []), as: [ReachRemoteModel].self)
@@ -270,8 +313,21 @@ final class WorkspaceStore: ObservableObject {
             let summaries = try await connection.request("jobs", ReachServiceAccess(scopes: []), as: [ReachRemoteJobSummary].self)
             try requireSession(session)
             guard revision == mutationRevision, !busy else { return }
+            let listed = Set(summaries.map(\.id))
+            let older = jobs.filter { $0.active && $0.confirmed && !listed.contains($0.id) }
+            var olderStatus: ReachRemoteJob?
+            if !older.isEmpty {
+                let record = older[olderPollIndex % older.count]
+                olderPollIndex = (olderPollIndex + 1) % older.count
+                olderStatus = try? await connection.request("status", ReachJobID(record.id), as: ReachRemoteJob.self)
+                try requireSession(session)
+                guard revision == mutationRevision, !busy else { return }
+            }
             let removed = Set(files.load([UUID].self, name: "removed-jobs.json", hostID: hostID ?? "") ?? [])
             var refreshed = jobs
+            if let olderStatus, let index = refreshed.firstIndex(where: { $0.id == olderStatus.id }) {
+                refreshed[index].status = olderStatus
+            }
             for summary in summaries where !removed.contains(summary.id) {
                 if let index = refreshed.firstIndex(where: { $0.id == summary.id }) {
                     refreshed[index].status = summary.job; refreshed[index].confirmed = summary.job.state != "Pending"
@@ -287,10 +343,55 @@ final class WorkspaceStore: ObservableObject {
                 jobs = refreshed
                 try saveJobs()
             }
+            refreshID = nil
+            await downloadNextResult()
         } catch {
             if session == sessionID, revision == mutationRevision { self.error = error.localizedDescription }
         }
     }
+
+    func browseMacLibrary(loadMore: Bool = false) async {
+        let initialSession = sessionID
+        while refreshID != nil && initialSession == sessionID {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
+        guard sessionID == initialSession, authorized, macLibraryAvailable, let hostID,
+              let offset = loadMore ? macLibraryOffset : 0,
+              let (id, session) = begin("Loading Mac library") else { return }
+        defer { end(id) }
+        do {
+            let page = try await connection.request("macLibrary", ReachMacLibraryPageRequest(offset: offset), as: ReachMacLibraryPage.self)
+            try requireSession(session)
+            let removed = Set(files.load([UUID].self, name: "removed-jobs.json", hostID: hostID) ?? [])
+            let known = Set(jobs.map(\.id))
+            if !loadMore {
+                let keep = Set(page.results.map(\.id))
+                let expired = Set(jobs.filter { $0.macLibraryItem == true && !keep.contains($0.id) && localURL($0) == nil }.map(\.id))
+                jobs.removeAll { expired.contains($0.id) }
+            }
+            for (index, result) in page.results.enumerated() where !removed.contains(result.id) && !known.contains(result.id) {
+                jobs.append(MobileJob(request: result.request, status: result.job,
+                    createdAt: .distantPast.addingTimeInterval(-Double(offset + index)), confirmed: true, macLibraryItem: true))
+            }
+            macLibraryOffset = page.nextOffset; macLibraryLoaded = true
+            try saveJobs()
+        } catch {
+            if session == sessionID { self.error = error.localizedDescription }
+        }
+    }
+
+    private func downloadNextResult() async {
+        guard foreground, connected, authorized, !busy,
+              let record = completedJobs.last(where: {
+                  $0.startedOnThisDevice == true && localURL($0) == nil &&
+                  (automaticRetryAfter[$0.id] ?? .distantPast) <= Date()
+              }) else { return }
+        let session = sessionID
+        let output = await download(record, automatically: true)
+        guard session == sessionID else { return }
+        automaticRetryAfter[record.id] = output == nil ? Date().addingTimeInterval(60) : nil
+    }
+
     func generate() async {
         guard canGenerate, let hostID else { return }
         do {
@@ -301,7 +402,7 @@ final class WorkspaceStore: ObservableObject {
             let data = draft.sourceJobID == nil && model?.supportsInputImage == true ? reference : nil
             let request = try draft.request(referenceID: data == nil ? nil : UUID())
             if let data { try files.write(data, to: files.reference(hostID: hostID, id: request.id)) }
-            let record = MobileJob(request: request, status: ReachRemoteJob(id: request.id, state: "Pending", detail: "Submission not yet confirmed. Resume this request if the connection is interrupted."), createdAt: Date(), confirmed: false)
+            let record = MobileJob(request: request, status: ReachRemoteJob(id: request.id, state: "Pending", detail: "Submission not yet confirmed. Resume this request if the connection is interrupted."), createdAt: Date(), confirmed: false, startedOnThisDevice: true)
             jobs.insert(record, at: 0)
             do { try saveJobs() } catch { jobs.removeAll { $0.id == record.id }; throw error }
             selectedTab = 1
@@ -371,7 +472,13 @@ final class WorkspaceStore: ObservableObject {
         guard let hostID, let url = files.output(hostID: hostID, job: record), FileManager.default.fileExists(atPath: url.path) else { return nil }
         return url
     }
-    @discardableResult func download(_ record: MobileJob) async -> URL? {
+    @discardableResult func download(_ record: MobileJob, automatically: Bool = false) async -> URL? {
+        if let local = localURL(record) { return local }
+        let initialSession = sessionID
+        while refreshID != nil && initialSession == sessionID {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return nil }
+        }
+        guard sessionID == initialSession, completedJobs.contains(where: { $0.id == record.id }) else { return nil }
         guard authorized, let hostID, let url = files.output(hostID: hostID, job: record), let (id, session) = begin("Saving to this device") else { return nil }; defer { end(id) }
         do {
             let output = try await transfers.downloadResult(id: record.id, to: url) { [weak self] sent, total in
@@ -381,7 +488,13 @@ final class WorkspaceStore: ObservableObject {
             try requireSession(session)
             objectWillChange.send(); notice = "Saved on this device. The original stays on your Mac."
             return output
-        } catch { if session == sessionID { self.error = error.localizedDescription }; return nil }
+        } catch {
+            if session == sessionID {
+                if automatically { notice = "Automatic download will retry. You can also download this result from Library." }
+                else { self.error = error.localizedDescription }
+            }
+            return nil
+        }
     }
     var canExtendVideo: Bool { connected && authorized && models.contains { $0.id == GenerationPresets.ltx25 && $0.supportsExtension == true } }
     func extend(_ record: MobileJob) {

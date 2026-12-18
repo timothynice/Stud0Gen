@@ -38,6 +38,7 @@ struct MediaThumbnail: View {
                 else { StudioTheme.surface.overlay { Image(systemName: video ? "video" : "photo").foregroundStyle(StudioTheme.muted) } }
             }.frame(width: geometry.size.width, height: geometry.size.height).clipped()
         }
+        .allowsHitTesting(false)
         .task(id: url) {
             if let bytes = await ThumbnailLoader.shared.load(url, video: video), !Task.isCancelled { image = UIImage(data: bytes) }
         }
@@ -51,6 +52,7 @@ struct LibraryView: View {
     @State private var query = ""
     @State private var selection: MobileJob?
     @State private var deleteTarget: MobileJob?
+    @State private var confirmingRemoval = false
     private var records: [MobileJob] {
         store.completedJobs.filter { job in
             (filter == "All" || (filter == "Videos" ? job.isVideo : !job.isVideo)) &&
@@ -61,7 +63,7 @@ struct LibraryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Your creations").font(StudioTheme.font(28, weight: .semibold))
-                Text("Recent jobs from this app. Download to keep a copy here.").font(StudioTheme.font(12)).foregroundStyle(StudioTheme.muted)
+                Text("Results started here download automatically while connected. You can download other results from your Mac.").font(StudioTheme.font(12)).foregroundStyle(StudioTheme.muted)
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(StudioTheme.muted)
                     TextField("Search your ideas", text: $query).font(StudioTheme.font(13)).accessibilityIdentifier("library-search")
@@ -69,25 +71,43 @@ struct LibraryView: View {
                 Picker("Media filter", selection: $filter) {
                     ForEach(["All", "Images", "Videos"], id: \.self) { Text($0).tag($0) }
                 }.pickerStyle(.segmented)
+                if store.macLibraryAvailable {
+                    Button {
+                        Task { await store.browseMacLibrary() }
+                    } label: {
+                        Label(store.macLibraryLoaded ? "Refresh Mac library" : "Browse Mac library", systemImage: "desktopcomputer")
+                    }.buttonStyle(StudioAction()).disabled(store.busy)
+                } else if store.connected && store.authorized {
+                    Text("To browse creations started on your Mac, enable library sharing in Reach’s App services settings.")
+                        .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
+                }
                 if records.isEmpty {
                     EmptyWorkspace(symbol: "photo.stack", title: query.isEmpty ? "Room for your imagination" : "No matching creations", detail: query.isEmpty ? "Your completed images and videos appear here. Downloaded results are available even when your Mac is offline." : "Try another search or media filter.")
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 320), spacing: 14)], alignment: .leading, spacing: 22) {
                     ForEach(records) { record in
                         VStack(alignment: .leading, spacing: 4) {
-                            Button { selection = record } label: { tile(record) }.buttonStyle(.plain)
-                            Button(role: .destructive) { deleteTarget = record } label: {
+                            Button { selection = record } label: { tile(record).contentShape(Rectangle()) }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("\(record.isVideo ? "Video" : "Image"), \(record.request.prompt), \(store.localURL(record) == nil ? "on Mac" : "saved on this device")")
+                            Button(role: .destructive) { deleteTarget = record; confirmingRemoval = true } label: {
                                 Label("Remove", systemImage: "trash").font(StudioTheme.font(11)).frame(minHeight: 44)
                             }.disabled(store.busy)
                         }
-                            .accessibilityLabel("\(record.isVideo ? "Video" : "Image"), \(record.request.prompt), \(store.localURL(record) == nil ? "on Mac" : "saved on this device")")
                     }
+                }
+                if store.macLibraryOffset != nil {
+                    Button("Load more from Mac") { Task { await store.browseMacLibrary(loadMore: true) } }
+                        .buttonStyle(StudioAction()).disabled(store.busy)
                 }
             }.padding(20).frame(maxWidth: 1100).frame(maxWidth: .infinity)
         }.scrollIndicators(.visible).refreshable { await store.refresh() }
-            .confirmationDialog("Remove from this device?", isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }), titleVisibility: .visible) {
-                if let target = deleteTarget { Button("Remove", role: .destructive) { Task { await store.remove(target) }; deleteTarget = nil } }
-            } message: { Text("This removes the entry and downloaded copy from this device’s library and queue. The original stays on your Mac.") }
+            .alert("Remove from this device?", isPresented: $confirmingRemoval, presenting: deleteTarget) { target in
+                Button("Remove", role: .destructive) { Task { await store.remove(target) } }
+                Button("Keep", role: .cancel) {}
+            } message: { target in
+                Text("“\(target.request.prompt.prefix(100))” will be removed from this device’s library, along with its downloaded copy. The original stays on your Mac.")
+            }
             .sheet(item: $selection) { ResultView(record: $0) }
     }
     private func tile(_ record: MobileJob) -> some View {
@@ -156,7 +176,7 @@ struct ResultView: View {
                     }
                     Text(current.request.prompt).font(StudioTheme.font(16))
                     Text(store.models.first(where: { $0.id == current.request.modelID })?.name ?? current.request.modelID).font(StudioTheme.font(12)).foregroundStyle(StudioTheme.muted)
-                    if current.isVideo && current.hasResult && store.canExtendVideo {
+                    if current.isVideo && current.hasResult && current.macLibraryItem != true && store.canExtendVideo {
                         Button { store.extend(current); dismiss() } label: {
                             Label("Extend video on Mac", systemImage: "film.stack")
                         }.buttonStyle(StudioAction(primary: true))

@@ -33,13 +33,17 @@ settings in Reach.
 
 - Studio: canvas-led composer, image/video model catalog, reference photos/files,
   canvas, steps, guidance, seed and negative prompt. Drafts persist on the phone.
-- Queue: authoritative Mac job states, explicit cancellation and recovery of
+- Queue: pending and running Mac jobs, explicit cancellation and recovery of
   uncertain submission using the original immutable request UUID. Remove cancels active
   requests first, then removes the entry and any downloaded copy from this device;
   the Mac's originals are retained. Removed entries stay hidden across refreshes.
-- Library: this client's recent completed jobs and downloaded local copies, image
+- Library: completed jobs and downloaded local copies, image
   zoom, video playback, reuse settings, system sharing and explicit Save to Photos.
-  This is not the full desktop library. Undownloaded originals show an honest
+  Jobs started on this device download automatically while connected in the
+  foreground. To browse and download Mac creations on demand, enable **Share
+  Stud0Gen library with paired phones** in Reach’s Mac App services settings,
+  then tap **Browse Mac library**. Earlier phone jobs without saved origin
+  information are available for manual download. Undownloaded originals show a
   placeholder; the current protocol does not offer remote thumbnails.
 - Connection: shared Reach pairing, Mac-side access, automatic reconnect and
   explicit disconnect. The last
