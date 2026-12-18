@@ -1,5 +1,19 @@
 # Studi0Gen TestFlight
 
+## LTX 2.5 and Extend
+
+Build `1.0.0 (20261217111100)` uses product commit `1823753` and ReachKit
+commit `257f649`. App Store Connect build
+`e640d995-2273-4257-9b57-869b263938bd` is `VALID` and `IN_BETA_TESTING`
+in the existing Internal Testing group.
+
+On this Mac, the local 540p test exported a **20.042-second** clip and a
+**30.042-second** continuation, both at 24 fps with audio. The original clip
+was preserved. The base render took about 64 minutes and the extension took
+about 4 hours 11 minutes. The updated Stud0Gen and Reach Mac apps were installed,
+and Stud0Gen reopened the original library with all 23 history entries.
+Installation on a physical iPhone has not been verified.
+
 ## Redesigned companion with shared pairing
 
 Build `1.0.0 (20261216204306)` comes from product commit `e8c3524` and
