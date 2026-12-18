@@ -1,5 +1,34 @@
 # Studi0Gen TestFlight
 
+## Phone media and downloads
+
+Build `1.0.0 (20261217205131)` uses product commit `e0476db` and ReachKit
+commit `4906337`. App Store Connect build
+`5b7bacfd-4d75-424c-bf95-4e965b4ae9c5` is `VALID` and
+`IN_BETA_TESTING` in the existing Internal Testing group. The tester count,
+beta notes, and existing encryption declaration were verified. The standalone
+IPA passed the shared pairing entitlement, provisioning, strict signature,
+source stamp, privacy manifest and production resource checks.
+
+Nine signed iPhone simulator unit tests passed, including an encrypted pairing
+fixture with automatic PNG and MP4 downloads, manual Mac downloads, and the
+Queue-to-Library transition. The tall-preview UI regression verified the Video
+tab, PNG rendering, Library filters and the item-specific removal alert.
+Offline navigation and draft persistence also passed. The Reach tests passed
+with both the existing owned-job transfer and the new library sharing consent,
+path and revocation checks. Transfer tests used fixture files. A new inference run and physical iPhone
+installation were not verified.
+
+Stud0Gen for Mac `2.2.3 (14)` was signed and installed. An ordinary launch
+reopened the original library with its 23 history entries and all 19 previously
+available outputs.
+
+Reach for Mac build `20261217205025` was signed, notarized and installed.
+Reach relaunched with its original settings, pairing records, HTTP profile
+and Stud0Gen job receipts. To browse desktop results, open Reach Settings →
+General → App services and enable **Share Stud0Gen library with paired
+phones**, then tap **Browse Mac library** in the phone app.
+
 ## LTX 2.5 and Extend
 
 Build `1.0.0 (20261217111100)` uses product commit `1823753` and ReachKit
@@ -54,9 +83,10 @@ for the first time. Disconnect Reach’s remote desktop session on the phone, th
 open Stud0Gen and select your Mac. If generation access is disabled, turn on
 Stud0Gen access for paired phones in Reach on the Mac.
 
-Create in Studio, follow progress in Queue, and download completed originals in
-Library. Share or Save to Photos explicitly. Generation continues when the phone
-app is backgrounded; reopen and reconnect to check progress.
+Create in Studio and follow progress in Queue. Completed results appear in
+Library; results started on this device download automatically while connected
+in the foreground. Share or Save to Photos explicitly. Generation continues
+while the phone app is backgrounded; reopen and reconnect to pick up downloads.
 
 ## Validation
 
