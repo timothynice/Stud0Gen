@@ -1,5 +1,19 @@
 # Studi0Gen TestFlight
 
+## Reference support by model
+
+Build `1.0.0 (20261218164544)` uses product commit `ca7794a`. Reference remains
+visible when the selected model does not support reference images. The button
+is disabled and a short explanation identifies the model limitation.
+
+Nine signed iPhone simulator unit tests and two Reference UI regressions passed.
+The simulator verified that the button is disabled with ERNIE Image Turbo,
+reopens Photos and Files after switching to SDXL, and remains usable before the
+model catalog has loaded. The signed IPA passed the App Store export checks.
+This was a phone-only update. App Store Connect build
+`d4feadf9-3b78-4741-8e89-16b79311a84e` is `VALID` and `IN_BETA_TESTING` in the
+existing Internal Testing group with beta notes and one tester.
+
 ## Reference picker
 
 Build `1.0.0 (20261218163656)` uses product commit `6f69ebe`. Reference opens a
