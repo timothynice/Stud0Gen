@@ -29,6 +29,7 @@ struct WorkspaceView: View {
             shell { QueueView() }.tabItem { Label("Queue", systemImage: "square.3.layers.3d") }.tag(1)
                 .badge(store.activeJobs.isEmpty ? nil : String(store.activeJobs.count))
             shell { LibraryView() }.tabItem { Label("Library", systemImage: "photo.on.rectangle") }.tag(2)
+                .badge(store.unreadResultCount == 0 ? nil : String(store.unreadResultCount))
         }
         .background(StudioTheme.background.ignoresSafeArea(.container))
         .font(StudioTheme.font(14)).foregroundStyle(StudioTheme.ink)

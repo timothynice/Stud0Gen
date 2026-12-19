@@ -2,14 +2,18 @@ import XCTest
 
 final class WorkspaceUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
-    @MainActor func testTallPreviewDoesNotInterceptVideoAndLibraryUsesFileType() {
+    @MainActor func testStudioUsesDraftCanvasAndLibraryUsesFileType() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-preview"]
         app.launch()
-        XCTAssertTrue(app.buttons["Open last downloaded result"].waitForExistence(timeout: 10))
+        let canvas = app.buttons["draft-canvas-settings"]
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        XCTAssertTrue(canvas.label.contains("Image canvas"))
+        XCTAssertFalse(app.buttons["Open last downloaded result"].exists)
         let video = app.segmentedControls.buttons["Video"]
         video.tap()
         XCTAssertTrue(video.isSelected)
+        XCTAssertTrue(canvas.label.contains("Video canvas"))
         XCTAssertFalse(app.navigationBars["Your image"].exists)
 
         tab("Queue", in: app).tap()
@@ -32,6 +36,22 @@ final class WorkspaceUITests: XCTestCase {
         XCTAssertTrue(image.exists)
         app.segmentedControls.buttons["Videos"].tap()
         XCTAssertTrue(app.buttons["Video, An animated shoreline, on Mac"].exists)
+    }
+
+    @MainActor func testQueueShowsReferenceAndSubmittedSettings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-preview"]
+        app.launchEnvironment["STUDIO_REVIEW_QUEUE"] = "1"
+        app.launch()
+        tab("Queue", in: app).tap()
+        XCTAssertTrue(app.staticTexts["Paint a harbor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Reference image"].exists)
+        XCTAssertTrue(app.staticTexts["Negative prompt: Fog"].exists)
+        XCTAssertTrue(app.staticTexts["512 × 768"].exists)
+        XCTAssertTrue(app.staticTexts["42"].exists)
+        if !app.buttons["More actions"].isHittable { app.swipeUp() }
+        app.buttons["More actions"].tap()
+        XCTAssertTrue(app.buttons["Cancel and remove"].exists)
     }
 
     @MainActor func testReferenceMenuOpensWithoutMacCatalog() {

@@ -49,7 +49,11 @@ final class WorkspaceStore: ObservableObject {
         didSet { if let data = try? JSONEncoder().encode(draft) { UserDefaults.standard.set(data, forKey: "mobileDraft") } }
     }
     @Published var reference: Data?
-    @Published var selectedTab = 0
+    @Published private(set) var unreadResultIDs: Set<UUID> = []
+    @Published var selectedTab = 0 {
+        didSet { if selectedTab == 2 { setUnreadResults([]) } }
+    }
+    var unreadResultCount: Int { completedJobs.filter { unreadResultIDs.contains($0.id) }.count }
     var connected: Bool { peer.connected }
     var canGenerate: Bool {
         connected && authorized && !busy && model != nil &&
@@ -88,6 +92,7 @@ final class WorkspaceStore: ObservableObject {
             jobs = files.load([MobileJob].self, name: "jobs.json", hostID: last) ?? []
             let removed = Set(files.load([UUID].self, name: "removed-jobs.json", hostID: last) ?? [])
             jobs.removeAll { removed.contains($0.id) }
+            restoreUnreadResults(hostID: last)
         }
         restoreSelection()
         #if DEBUG
@@ -116,6 +121,14 @@ final class WorkspaceStore: ObservableObject {
                 context.fill(CGRect(x: 0, y: 0, width: 100, height: 500))
             }
             if let url = files.output(hostID: host, job: jobs[0]) { try? files.write(bytes, to: url) }
+            if ProcessInfo.processInfo.environment["STUDIO_REVIEW_QUEUE"] == "1" {
+                let request = ReachGenerationRequest(modelID: "sdxl", prompt: "Paint a harbor", negativePrompt: "Fog",
+                    width: 512, height: 768, steps: 25, guidance: 7, seed: 42, referenceID: UUID())
+                jobs.append(MobileJob(request: request, status: ReachRemoteJob(id: request.id, state: "Queued",
+                    detail: "Waiting for the Mac", queuePosition: 1), createdAt: Date(), confirmed: true))
+                try? files.write(bytes, to: files.reference(hostID: host, id: request.id))
+                unreadResultIDs = [image.id]
+            }
         }
         if CommandLine.arguments.contains("--integration-review") {
             reviewObservation = peer.$pairingCode.sink { code in
@@ -226,6 +239,7 @@ final class WorkspaceStore: ObservableObject {
         jobs = files.load([MobileJob].self, name: "jobs.json", hostID: mac.id) ?? []
         let removed = Set(files.load([UUID].self, name: "removed-jobs.json", hostID: mac.id) ?? [])
         jobs.removeAll { removed.contains($0.id) }
+        restoreUnreadResults(hostID: mac.id)
         automaticRetryAfter.removeAll()
         models = []; error = nil; notice = nil
         Task { await refresh() }; startPolling()
@@ -288,9 +302,28 @@ final class WorkspaceStore: ObservableObject {
         guard let hostID else { throw WorkspaceError.message("Connect to your Mac first.") }
         try files.save(jobs, name: "jobs.json", hostID: hostID)
     }
+    private func setUnreadResults(_ ids: Set<UUID>) {
+        guard unreadResultIDs != ids else { return }
+        unreadResultIDs = ids
+        if let hostID { try? files.save(Array(ids), name: "unread-results.json", hostID: hostID) }
+    }
+    private func restoreUnreadResults(hostID: String) {
+        let saved = Set(files.load([UUID].self, name: "unread-results.json", hostID: hostID) ?? [])
+        let available = Set(jobs.filter(\.hasResult).map(\.id))
+        unreadResultIDs = saved
+        setUnreadResults(selectedTab == 2 ? [] : saved.intersection(available))
+    }
+    private func markCompletedResults(previous: [MobileJob]) {
+        guard selectedTab != 2 else { return }
+        let knownResults = Set(previous.filter(\.hasResult).map(\.id))
+        let newResults = jobs.filter { $0.hasResult && $0.macLibraryItem != true && !knownResults.contains($0.id) }
+        setUnreadResults(unreadResultIDs.union(newResults.map(\.id)))
+    }
     private func update(_ status: ReachRemoteJob, confirmed: Bool = true) throws {
+        let previous = jobs
         if let index = jobs.firstIndex(where: { $0.id == status.id }) { jobs[index].status = status; jobs[index].confirmed = confirmed }
         try saveJobs()
+        markCompletedResults(previous: previous)
     }
     func refresh(includeCatalog: Bool = false) async {
         // Routine reads must not disable actions or insert transfer UI. Fence reads
@@ -353,8 +386,10 @@ final class WorkspaceStore: ObservableObject {
             refreshed.sort { $0.createdAt > $1.createdAt }
             let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
             if try encoder.encode(refreshed) != encoder.encode(jobs) {
+                let previous = jobs
                 jobs = refreshed
                 try saveJobs()
+                markCompletedResults(previous: previous)
             }
             refreshID = nil
             await downloadNextResult()
@@ -477,9 +512,15 @@ final class WorkspaceStore: ObservableObject {
             try files.removeCopies(hostID: hostID, job: record)
             try files.save(Array(removed), name: "removed-jobs.json", hostID: hostID)
             jobs.removeAll { $0.id == record.id }
+            setUnreadResults(unreadResultIDs.subtracting([record.id]))
             try saveJobs()
             notice = "Removed from this device. Originals stay on your Mac."
         } catch { self.error = error.localizedDescription }
+    }
+    func referenceURL(_ record: MobileJob) -> URL? {
+        guard let hostID, record.request.referenceID != nil else { return nil }
+        let url = files.reference(hostID: hostID, id: record.id)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
     func localURL(_ record: MobileJob) -> URL? {
         guard let hostID, let url = files.output(hostID: hostID, job: record), FileManager.default.fileExists(atPath: url.path) else { return nil }

@@ -71,42 +71,80 @@ struct QueueView: View {
             }
     }
     private func jobCard(_ record: MobileJob) -> some View {
-        StudioCard {
+        let request = record.request
+        let model = store.models.first { $0.id == request.modelID }
+        let reference = store.referenceURL(record)
+        let canManage = store.connected && store.authorized && !store.busy
+        let fps = model?.fps ?? GenerationPresets.frameRate(request.modelID)
+        return StudioCard {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top, spacing: 14) {
-                    RoundedRectangle(cornerRadius: 12).fill(StudioTheme.raised)
-                        .overlay { Image(systemName: record.isVideo ? "video" : "photo").foregroundStyle(StudioTheme.muted) }
-                        .frame(width: 70, height: 76)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(record.request.prompt).font(StudioTheme.font(13, weight: .medium)).lineLimit(3)
-                        Text(store.models.first(where: { $0.id == record.request.modelID })?.name ?? record.request.modelID)
-                            .font(StudioTheme.font(10)).foregroundStyle(StudioTheme.muted).lineLimit(1)
-                    }
-                }
                 HStack(spacing: 8) {
-                    if record.active && store.connected { ProgressView().controlSize(.small).tint(StudioTheme.yellow) }
-                    Text(record.confirmed ? record.status.state : "Needs confirmation").font(StudioTheme.font(12, weight: .medium)).foregroundStyle(StudioTheme.yellow)
+                    if store.connected && record.confirmed { ProgressView().controlSize(.small).tint(StudioTheme.yellow) }
+                    Text(record.confirmed ? record.status.state : "Needs confirmation")
+                        .font(StudioTheme.font(12, weight: .medium)).foregroundStyle(StudioTheme.yellow)
                     Spacer()
-                    if let position = record.status.queuePosition { Text("Queue \(position)").font(StudioTheme.font(10)).foregroundStyle(StudioTheme.muted) }
+                    if let position = record.status.queuePosition { Pill(text: "Queue \(position)") }
                 }
-                if !record.status.detail.isEmpty { Text(record.status.detail).font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted).lineLimit(4) }
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        if !record.confirmed {
-                            Button("Resume this request") { Task { await store.submit(record) } }.font(StudioTheme.font(12, weight: .medium)).disabled(!store.connected || !store.authorized || store.busy)
-                        }
-                        Spacer()
-                        Button("Cancel") { confirm(.cancel, for: record) }.font(StudioTheme.font(12)).foregroundStyle(StudioTheme.muted).disabled(!store.connected || !store.authorized || store.busy)
-                    }.frame(minHeight: 44)
-                    Button(role: .destructive) { confirm(.remove, for: record) } label: {
-                        Label("Remove from device", systemImage: "trash")
-                    }.font(StudioTheme.font(11)).frame(minHeight: 44)
-                        .disabled(store.busy || ((record.active || !record.confirmed) && (!store.connected || !store.authorized)))
-                    if !record.confirmed {
-                        Button("Stop retrying…", role: .destructive) { confirm(.abandon, for: record) }.font(StudioTheme.font(11)).frame(minHeight: 44)
+                VStack(alignment: .leading, spacing: 7) {
+                    Label(model?.name ?? request.modelID, systemImage: record.isVideo ? "video" : "photo")
+                        .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
+                    Text(request.prompt).font(StudioTheme.font(14, weight: .medium))
+                    if !request.negativePrompt.isEmpty {
+                        Text("Negative prompt: \(request.negativePrompt)").font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
                     }
                 }
-            }
+                if request.referenceID != nil {
+                    HStack {
+                        if let url = reference {
+                            MediaThumbnail(url: url, video: false).frame(width: 68, height: 60)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                        Label(reference == nil ? "Reference attached on Mac" : "Reference image", systemImage: "photo")
+                            .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
+                    }
+                }
+                VStack(spacing: 6) {
+                    if let seconds = request.extendSeconds {
+                        setting("Operation", "Extend video by \(seconds) s")
+                    } else {
+                        if let width = request.width, let height = request.height { setting("Canvas", "\(width) × \(height)") }
+                        if let frames = request.frames, record.isVideo {
+                            setting("Duration", "\(GenerationPresets.durationLabel(frames, modelID: request.modelID, fps: fps)) · \(frames) frames · \(fps) fps")
+                        }
+                    }
+                    if let steps = request.steps { setting("Steps", String(steps)) }
+                    if let guidance = request.guidance { setting("Guidance", guidance.formatted()) }
+                    if let seed = request.seed { setting("Seed", String(seed)) }
+                }.padding(12).background(StudioTheme.raised, in: RoundedRectangle(cornerRadius: 10))
+                if !record.status.detail.isEmpty {
+                    Text(record.status.detail).font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted).lineLimit(4)
+                }
+                Divider().overlay(StudioTheme.line)
+                if !record.confirmed {
+                    Button("Resume this request") { Task { await store.submit(record) } }
+                        .buttonStyle(StudioAction(primary: true)).disabled(!canManage)
+                }
+                HStack {
+                    Button("Cancel", role: .destructive) { confirm(.cancel, for: record) }
+                        .font(StudioTheme.font(12, weight: .medium)).frame(minHeight: 44).disabled(!canManage)
+                    Spacer()
+                    Menu {
+                        Button("Cancel and remove", systemImage: "trash", role: .destructive) {
+                            confirm(.remove, for: record)
+                        }.disabled(!canManage)
+                        if !record.confirmed {
+                            Button("Stop retrying…", role: .destructive) { confirm(.abandon, for: record) }
+                        }
+                    } label: {
+                        Label("More actions", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+                            .font(.system(size: 20)).frame(width: 44, height: 44)
+                    }
+                }
+            }.textSelection(.enabled)
         }
+    }
+    private func setting(_ name: String, _ value: String) -> some View {
+        LabeledContent(name, value: value)
+            .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
     }
 }

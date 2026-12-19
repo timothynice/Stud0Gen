@@ -178,6 +178,14 @@ final class WorkspaceTests: XCTestCase {
             XCTAssertEqual(result.isVideo, kind == "video")
             XCTAssertEqual(try Data(contentsOf: XCTUnwrap(studio.localURL(result))), bytes)
         }
+        XCTAssertEqual(studio.unreadResultCount, 2, "Only newly finished jobs are counted, not browsed Mac creations.")
+        await studio.refresh()
+        XCTAssertEqual(studio.unreadResultCount, 2, "Polling the same results must not increase the badge.")
+        studio.selectedTab = 2
+        XCTAssertEqual(studio.unreadResultCount, 0)
+        studio.selectedTab = 0
+        await studio.refresh()
+        XCTAssertEqual(studio.unreadResultCount, 0, "Read results stay read.")
         let macResult = try XCTUnwrap(studio.completedJobs.first { $0.id == existing.id })
         XCTAssertNil(studio.localURL(macResult))
         let downloaded = await studio.download(macResult)

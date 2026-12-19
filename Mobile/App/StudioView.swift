@@ -13,9 +13,7 @@ struct StudioView: View {
     @State private var showPhotos = false
     @State private var choosingReferenceModel = false
     @State private var photo: PhotosPickerItem?
-    @State private var showResult: MobileJob?
     @FocusState private var editing: Bool
-    private var lastResult: MobileJob? { store.completedJobs.first { store.localURL($0) != nil } }
     private var extending: Bool { store.draft.sourceJobID != nil }
     private var referenceUnsupported: Bool { store.model?.supportsInputImage == false }
     private var fps: Int { store.model?.fps ?? GenerationPresets.frameRate(store.draft.modelID) }
@@ -50,8 +48,6 @@ struct StudioView: View {
                                 .background(StudioTheme.raised, in: Capsule())
                         }.accessibilityIdentifier("choose-model")
                         Spacer(minLength: 4)
-                        Button { showSettings = true } label: { Pill(text: "\(store.draft.width) × \(store.draft.height)", symbol: "crop") }
-                            .accessibilityLabel("Canvas settings, \(store.draft.width) by \(store.draft.height)")
                     }
                 }
                 StudioCard {
@@ -88,11 +84,6 @@ struct StudioView: View {
                             if extending {
                                 Button("+\(store.draft.extendSeconds ?? 10) s") { showSettings = true }
                                     .accessibilityLabel("Extension duration")
-                            } else if store.draft.kind == "video" {
-                                Button(GenerationPresets.durationLabel(store.draft.frames, modelID: store.draft.modelID, fps: fps)) { showSettings = true }
-                                    .accessibilityLabel("Video duration")
-                            } else {
-                                Text("\(store.draft.steps) steps").font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
                             }
                         }
                         if !extending, let reference = store.reference, let image = UIImage(data: reference) {
@@ -151,7 +142,6 @@ struct StudioView: View {
         }
         .sheet(isPresented: $showModels) { ModelPicker(requiresReference: choosingReferenceModel) }
         .sheet(isPresented: $showSettings) { GenerationSettings() }
-        .sheet(item: $showResult) { ResultView(record: $0) }
         .photosPicker(isPresented: $showPhotos, selection: $photo, matching: .images)
         .task(id: photo) {
             guard let item = photo else { return }
@@ -173,23 +163,29 @@ struct StudioView: View {
         }
     }
     private var canvas: some View {
-        ZStack(alignment: .topLeading) {
-            if let record = lastResult, let url = store.localURL(record) {
-                Button { showResult = record } label: {
-                    MediaThumbnail(url: url, video: record.isVideo).aspectRatio(1.45, contentMode: .fit).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel("Open last downloaded result")
-                Text("Last saved result").font(StudioTheme.font(10, weight: .medium)).padding(.horizontal, 10).padding(.vertical, 7)
-                    .background(.black.opacity(0.7), in: Capsule()).padding(12).allowsHitTesting(false)
-                if record.isVideo { Image(systemName: "play.circle.fill").font(.system(size: 38)).shadow(radius: 4).frame(maxWidth: .infinity, maxHeight: .infinity).allowsHitTesting(false) }
-            } else {
-                VStack(spacing: 14) {
-                    Image(systemName: "sparkles.rectangle.stack").font(.system(size: 38, weight: .ultraLight)).foregroundStyle(StudioTheme.yellow)
-                    Text("A little idea.\nEndless possibilities.").font(StudioTheme.font(22, weight: .semibold)).multilineTextAlignment(.center)
-                    Text("Create on your Mac, from wherever you are.").font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted).multilineTextAlignment(.center)
-                }.padding(24).frame(maxWidth: .infinity).frame(minHeight: 220)
-            }
-        }.background(StudioTheme.surface).clipShape(RoundedRectangle(cornerRadius: 20))
-            .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(StudioTheme.line).allowsHitTesting(false) }
+        let draft = store.draft
+        let dimensions = "\(draft.width) × \(draft.height)"
+        let ratio = CGFloat(max(1, draft.width)) / CGFloat(max(1, draft.height))
+        return VStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 14).fill(StudioTheme.surface)
+                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(StudioTheme.line) }
+                .aspectRatio(ratio, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .frame(height: 200)
+                .accessibilityHidden(true)
+            Button { showSettings = true } label: {
+                VStack(spacing: 5) {
+                    Label("\(draft.kind == "video" ? "Video" : "Image") canvas · \(dimensions)", systemImage: "crop")
+                        .font(StudioTheme.font(13, weight: .medium))
+                    let duration = draft.kind == "video"
+                        ? "\(GenerationPresets.durationLabel(draft.frames, modelID: draft.modelID, fps: fps)) · " : ""
+                    let seed = draft.seed.trimmingCharacters(in: .whitespacesAndNewlines)
+                    Text("\(duration)\(draft.steps) steps · Guidance \(draft.guidance.formatted()) · \(seed.isEmpty ? "Random seed" : "Seed \(seed)")")
+                        .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
+                }.multilineTextAlignment(.center)
+                    .padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier("draft-canvas-settings")
+        }.frame(maxWidth: .infinity)
     }
 }
 
@@ -243,7 +239,6 @@ struct GenerationSettings: View {
     @Environment(\.dismiss) private var dismiss
     private var fps: Int { store.model?.fps ?? GenerationPresets.frameRate(store.draft.modelID) }
     private var extending: Bool { store.draft.sourceJobID != nil }
-    private var referenceUnsupported: Bool { store.model?.supportsInputImage == false }
     private var recipe: String { store.model?.recipeID ?? store.draft.modelID }
     private var isLTX25: Bool { recipe == GenerationPresets.ltx25 }
     private var canvasPresets: [String] {

@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix='studi0gen-distribution-') as temporary:
     assert b'design.timothynice.reach.shared-pairing' in product_bytes, 'Shared pairing is missing from the executable'
     for binary in [executable] + list(app.glob('*.dylib')):
         data = binary.read_bytes()
-        for forbidden in [b'--integration-review', b'review-pairing.txt', b'STUDIO_REVIEW_PORT', b'--ui-preview', b'STUDIO_REVIEW_REFERENCE_CATALOG', b'Stud0Gen integration test.']:
+        for forbidden in [b'--integration-review', b'review-pairing.txt', b'STUDIO_REVIEW_PORT', b'--ui-preview', b'STUDIO_REVIEW_REFERENCE_CATALOG', b'STUDIO_REVIEW_QUEUE', b'Stud0Gen integration test.']:
             assert forbidden not in data, f'Debug hook or integration harness found in {binary.name}'
     print(f"Verified {info['CFBundleDisplayName']} {info['CFBundleShortVersionString']} ({info['CFBundleVersion']})")
     print('App Store provisioning, shared pairing, standalone workspace, signature, privacy manifest and resources passed.')
