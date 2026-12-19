@@ -1,5 +1,20 @@
 # Studi0Gen TestFlight
 
+## Draft canvas, Queue details, and Library badge
+
+Build `1.0.0 (20261218190328)` uses product commit `0f5e938` and ReachKit
+commit `4906337`. Studio shows a blank canvas sized to the draft with the
+current settings. Queue shows the submitted parameters and any saved reference
+thumbnail, with job actions grouped below the details. Library badges newly
+finished jobs until the tab is opened.
+
+Nine signed iPhone simulator unit tests and three UI regressions passed. The
+signed IPA passed provisioning, pairing entitlement, signature, privacy and
+production resource checks. This phone-only build was uploaded after the
+active Mac generation finished. App Store Connect build
+`60366e6c-31b1-4e12-a092-73e92ae33403` is `VALID` and `IN_BETA_TESTING` in the
+existing Internal Testing group, with beta notes and one tester.
+
 ## Reference support by model
 
 Build `1.0.0 (20261218164544)` uses product commit `ca7794a`. Reference remains
