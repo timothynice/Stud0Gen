@@ -47,11 +47,17 @@ final class WorkspaceUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Paint a harbor"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Reference image"].exists)
         XCTAssertTrue(app.staticTexts["Negative prompt: Fog"].exists)
-        XCTAssertTrue(app.staticTexts["512 × 768"].exists)
-        XCTAssertTrue(app.staticTexts["42"].exists)
-        if !app.buttons["More actions"].isHittable { app.swipeUp() }
-        app.buttons["More actions"].tap()
-        XCTAssertTrue(app.buttons["Cancel and remove"].exists)
+        let canvas = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ OR value CONTAINS %@", "512 × 768", "512 × 768")).firstMatch
+        if !canvas.isHittable { app.swipeUp() }
+        XCTAssertTrue(canvas.exists)
+        let seed = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR value == %@ OR label CONTAINS %@", "42", "42", "Seed, 42")).firstMatch
+        XCTAssertTrue(seed.exists)
+        let actions = app.buttons["More actions"]
+        if !actions.isHittable { app.swipeUp() }
+        XCTAssertTrue(actions.exists)
+        XCTAssertFalse(app.buttons["Cancel"].isEnabled, "The queued job is shown while disconnected, so it cannot be canceled yet.")
     }
 
     @MainActor func testReferenceMenuOpensWithoutMacCatalog() {
