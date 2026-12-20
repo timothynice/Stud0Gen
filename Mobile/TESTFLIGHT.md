@@ -1,5 +1,23 @@
 # Studi0Gen TestFlight
 
+## Reuse reference images
+
+Build `1.0.0 (20261220100640)` uses product commit `5229dff` and ReachKit
+commit `4906337`. **Use these settings** restores the original reference
+when it is saved on the phone. The draft keeps the image across relaunches.
+References from the browsed Mac library are not transferred to the phone.
+
+All nine signed iPhone simulator tests passed. The pairing fixture verified
+that reusing a completed job sends the same reference bytes under a new
+request ID. The signed IPA passed distribution verification. App Store Connect
+build `15b2184f-0961-493d-aa1b-c19c7c2f0243` is `VALID` and
+`IN_BETA_TESTING` in the existing Internal Testing group with beta notes.
+
+Stud0Gen for Mac `2.2.3 (15)` shows the attached reference in the composer and
+recovers archived references after a library move. The focused regression and
+isolated launch passed. The signed local install reopened the original library
+with 47 entries, 43 available outputs and the original model settings.
+
 ## Draft canvas, Queue details, and Library badge
 
 Build `1.0.0 (20261218190328)` uses product commit `0f5e938` and ReachKit
