@@ -215,7 +215,13 @@ import H3Core
         return missing.isEmpty ? "All \(manifest.count) required files found. Use Verify to check weight hashes." : "\(missing.count) files need downloading or repair."
     }
     func reuse(_ item: Generation) {
-        selectModel(item.modelID); negativePrompt = item.negativePrompt; steps = item.steps; guidance = item.guidance; inputImage = item.inputImage
+        selectModel(item.modelID); negativePrompt = item.negativePrompt; steps = item.steps; guidance = item.guidance
+        inputImage = item.inputImage
+        if !inputImage.isEmpty, !FileManager.default.fileExists(atPath: inputImage) {
+            let saved = library.root.appendingPathComponent("Generations/\(item.id.uuidString)")
+                .appendingPathComponent(URL(fileURLWithPath: inputImage).lastPathComponent)
+            if FileManager.default.fileExists(atPath: saved.path) { inputImage = saved.path }
+        }
         inputVideo = item.inputVideo; extendSeconds = item.extendSeconds ?? 10
         prompt = item.prompt; resolution = "\(item.width) × \(item.height)"; frames = item.frames; seed = "\(item.seed)"; mode = item.mode
     }

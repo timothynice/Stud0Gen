@@ -48,7 +48,15 @@ final class WorkspaceStore: ObservableObject {
     @Published var draft: GenerationDraft {
         didSet { if let data = try? JSONEncoder().encode(draft) { UserDefaults.standard.set(data, forKey: "mobileDraft") } }
     }
-    @Published var reference: Data?
+    @Published var reference: Data? {
+        didSet {
+            let url = files.root.appendingPathComponent("draft-reference.png")
+            do {
+                if let reference { try files.write(reference, to: url) }
+                else if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            } catch { self.error = "Could not save the draft reference on this device." }
+        }
+    }
     @Published private(set) var unreadResultIDs: Set<UUID> = []
     @Published var selectedTab = 0 {
         didSet { if selectedTab == 2 { setUnreadResults([]) } }
@@ -85,6 +93,9 @@ final class WorkspaceStore: ObservableObject {
         connection = ReachServiceConnection(peer: peer)
         transfers = ReachServiceTransfers(connection: connection)
         draft = UserDefaults.standard.data(forKey: "mobileDraft").flatMap { try? JSONDecoder().decode(GenerationDraft.self, from: $0) } ?? GenerationDraft()
+        if draft.sourceJobID == nil {
+            reference = try? Data(contentsOf: files.root.appendingPathComponent("draft-reference.png"))
+        }
         reloadMacs()
         if let last = UserDefaults.standard.string(forKey: "lastWorkspaceHost"), last.count == 64, last.allSatisfy({ $0.isHexDigit }) {
             let mac = savedMacs.first { $0.id == last }
@@ -571,8 +582,11 @@ final class WorkspaceStore: ObservableObject {
         value.width = record.request.width ?? value.width; value.height = record.request.height ?? value.height
         value.frames = record.request.frames ?? value.frames; value.steps = record.request.steps ?? value.steps
         value.guidance = record.request.guidance ?? value.guidance; value.seed = record.request.seed.map(String.init) ?? ""
-        draft = value; reference = nil; selectedTab = 0
-        notice = "Settings copied. Add a reference again if needed."
+        let savedReference = referenceURL(record).flatMap { try? Data(contentsOf: $0) }
+        draft = value; reference = savedReference; selectedTab = 0
+        if savedReference != nil { notice = "Settings and reference image copied." }
+        else if record.request.referenceID != nil { notice = "Settings copied. The original reference is no longer saved on this device." }
+        else { notice = "Settings copied." }
     }
     func setReference(_ data: Data) throws {
         guard draft.sourceJobID == nil else { return }

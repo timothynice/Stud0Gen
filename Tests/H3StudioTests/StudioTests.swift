@@ -23,6 +23,21 @@ final class StudioTests: XCTestCase {
         for _ in 0..<150 { if condition() { return }; try await Task.sleep(nanoseconds: 100_000_000) }
         XCTFail("Timed out waiting for process state")
     }
+    @MainActor func testReuseRestoresArchivedReferenceAfterLibraryMoves() throws {
+        let (studio, root) = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        var job = Generation(prompt: "Use the reference", modelID: "sdxl")
+        let jobFolder = studio.library.root.appendingPathComponent("Generations/\(job.id.uuidString)")
+        try FileManager.default.createDirectory(at: jobFolder, withIntermediateDirectories: true)
+        let reference = jobFolder.appendingPathComponent("input.png")
+        try Data([1, 2, 3]).write(to: reference)
+        job.inputImage = root.appendingPathComponent("OldLibrary/input.png").path
+        studio.reuse(job)
+        XCTAssertEqual(studio.inputImage, reference.path)
+        XCTAssertEqual(studio.prompt, job.prompt)
+        studio.reuse(Generation(prompt: "Without a reference"))
+        XCTAssertTrue(studio.inputImage.isEmpty)
+    }
     @MainActor func testRuntimeProgressHandlesTerminalUpdatesAndFragments() throws {
         let (studio, root) = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }

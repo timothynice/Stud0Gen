@@ -306,7 +306,15 @@ struct ContentView: View {
                         if !studio.inputImage.isEmpty { Button { studio.inputImage = "" } label: { Image(systemName: "xmark.circle") }.help("Remove reference image") }
                     }.buttonStyle(Studi0ButtonStyle()).font(Studi0Theme.font(size: 11))
                     if !studio.inputImage.isEmpty {
-                        Text(URL(fileURLWithPath: studio.inputImage).lastPathComponent).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        HStack(spacing: 8) {
+                            if let reference = NSImage(contentsOfFile: studio.inputImage) {
+                                Image(nsImage: reference).resizable().scaledToFit().frame(width: 44, height: 44)
+                                    .clipShape(RoundedRectangle(cornerRadius: 5)).accessibilityHidden(true)
+                                Text("Reference attached")
+                            } else {
+                                Text("Reference image missing. Choose it again.")
+                            }
+                        }.font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }

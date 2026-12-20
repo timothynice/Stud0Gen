@@ -1,6 +1,7 @@
 import XCTest
 import ReachKit
 import CryptoKit
+import UIKit
 @testable import Studi0Gen
 
 final class WorkspaceTests: XCTestCase {
@@ -123,10 +124,11 @@ final class WorkspaceTests: XCTestCase {
         let bytes = Data([5, 8, 13, 21])
         let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         let catalog = Data("""
-        [{"id":"sdxl","name":"SDXL","mediaKind":"image","supportsInputImage":false,"defaultWidth":512,"defaultHeight":512,"defaultFrames":1,"defaultSteps":4,"defaultGuidance":7},
+        [{"id":"sdxl","name":"SDXL","mediaKind":"image","supportsInputImage":true,"defaultWidth":512,"defaultHeight":512,"defaultFrames":1,"defaultSteps":4,"defaultGuidance":7},
          {"id":"h3","name":"H3","mediaKind":"video","supportsInputImage":false,"defaultWidth":512,"defaultHeight":512,"defaultFrames":22,"defaultSteps":4,"defaultGuidance":1}]
         """.utf8)
         var submitted: [ReachGenerationRequest] = []
+        var uploaded: [UUID: Data] = [:]
         func completed(_ request: ReachGenerationRequest) -> ReachRemoteJob {
             ReachRemoteJob(id: request.id, state: "Completed", detail: "", hasResult: true,
                 resultExtension: request.modelID == "h3" ? "mp4" : "png")
@@ -145,6 +147,11 @@ final class WorkspaceTests: XCTestCase {
                     let request = try JSONDecoder().decode(ReachGenerationRequest.self, from: call.body)
                     submitted.append(request)
                     body = try encoder.encode(ReachRemoteJob(id: request.id, state: "Queued", detail: ""))
+                case "upload":
+                    let chunk = try JSONDecoder().decode(ReachUploadChunk.self, from: call.body)
+                    uploaded[chunk.id, default: Data()].append(chunk.data)
+                    let count = uploaded[chunk.id, default: Data()].count
+                    body = try encoder.encode(ReachTransferReceipt(offset: count, complete: count == chunk.total))
                 case "download":
                     body = try encoder.encode(ReachDownloadChunk(offset: 0, total: bytes.count, data: bytes, sha256: digest))
                 default:
@@ -167,9 +174,15 @@ final class WorkspaceTests: XCTestCase {
         try await waitForPairing("catalog becomes ready") { studio.canGenerate }
         await studio.browseMacLibrary()
         XCTAssertEqual(studio.completedJobs.first?.id, existing.id)
+        let referenceImage = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).pngData { context in
+            UIColor.systemOrange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }
         for kind in ["image", "video"] {
             studio.draft.apply(try XCTUnwrap(studio.models.first { $0.mediaKind == kind }))
             studio.draft.prompt = "Started on phone: \(kind)"
+            if kind == "image" { try studio.setReference(referenceImage) }
+            else { studio.reference = nil }
             await studio.generate()
             XCTAssertEqual(studio.activeJobs.count, 1)
             await studio.refresh()
@@ -190,6 +203,18 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertNil(studio.localURL(macResult))
         let downloaded = await studio.download(macResult)
         XCTAssertEqual(try Data(contentsOf: XCTUnwrap(downloaded)), bytes)
+
+        let imageResult = try XCTUnwrap(studio.completedJobs.first { $0.request.prompt == "Started on phone: image" })
+        let originalID = try XCTUnwrap(imageResult.request.referenceID)
+        studio.reuse(imageResult)
+        XCTAssertEqual(studio.reference, uploaded[originalID])
+        XCTAssertEqual(studio.draft.prompt, imageResult.request.prompt)
+        await studio.generate()
+        let reusedID = try XCTUnwrap(submitted.last?.referenceID)
+        XCTAssertNotEqual(reusedID, originalID)
+        XCTAssertEqual(uploaded[reusedID], uploaded[originalID])
+        studio.reuse(macResult)
+        XCTAssertNil(studio.reference, "A job without a reference must clear the previous draft reference.")
 
         studio.disconnect()
         studio.activate()
