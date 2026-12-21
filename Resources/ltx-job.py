@@ -3,7 +3,6 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tempfile
 
@@ -14,10 +13,37 @@ def deliver_video(rendered, output, include_audio):
     if include_audio:
         shutil.move(rendered, output)
     else:
-        subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
-                        "-y", "-i", str(rendered), "-map", "0:v:0", "-c:v", "copy",
-                        "-an", "-movflags", "+faststart", str(output)],
-                       check=True, timeout=120)
+        # PyAV ships with the installed LTX runtime and can demux its MP4s.
+        # Stud0Gen's minimal bundled FFmpeg only demuxes Matroska.
+        import av
+        partial = output.with_name(output.stem + ".partial.mp4")
+        try:
+            with av.open(str(rendered)) as source, av.open(str(partial), "w", options={"movflags": "+faststart"}) as destination:
+                video = source.streams.video[0]
+                stream = destination.add_stream_from_template(video)
+                for packet in source.demux(video):
+                    if packet.dts is None:
+                        continue
+                    packet.stream = stream
+                    destination.mux(packet)
+            partial.replace(output)
+        finally:
+            partial.unlink(missing_ok=True)
+
+
+def finish_video(rendered, output, include_audio):
+    if include_audio:
+        deliver_video(rendered, output, True)
+        return
+    # Retain expensive inference output outside the temporary runtime if
+    # post-processing fails, so it can be recovered without another render.
+    recovery = output.with_name("rendered-source.mp4")
+    if rendered != recovery:
+        if recovery.exists():
+            raise FileExistsError("A recoverable LTX render already exists.")
+        shutil.move(rendered, recovery)
+    deliver_video(recovery, output, False)
+    recovery.unlink()
 
 
 def main():
@@ -68,7 +94,7 @@ def main():
         rendered = Path(path).resolve(strict=True)
         if not rendered.is_relative_to(runtime.resolve()) or rendered.suffix.lower() != ".mp4":
             raise RuntimeError("LTX returned an unexpected output path.")
-        deliver_video(rendered, output, request.get("audio", True))
+        finish_video(rendered, output, request.get("audio", True))
 
 
 if __name__ == "__main__":
