@@ -3,8 +3,21 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
+
+
+def deliver_video(rendered, output, include_audio):
+    # The pinned local Fast pipeline always emits audio, regardless of the API
+    # flag. Enforce the requested output without re-encoding its video frames.
+    if include_audio:
+        shutil.move(rendered, output)
+    else:
+        subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+                        "-y", "-i", str(rendered), "-map", "0:v:0", "-c:v", "copy",
+                        "-an", "-movflags", "+faststart", str(output)],
+                       check=True, timeout=120)
 
 
 def main():
@@ -55,7 +68,7 @@ def main():
         rendered = Path(path).resolve(strict=True)
         if not rendered.is_relative_to(runtime.resolve()) or rendered.suffix.lower() != ".mp4":
             raise RuntimeError("LTX returned an unexpected output path.")
-        shutil.move(rendered, output)
+        deliver_video(rendered, output, request.get("audio", True))
 
 
 if __name__ == "__main__":
