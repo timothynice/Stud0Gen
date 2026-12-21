@@ -302,3 +302,36 @@ repository does not currently preserve. The Mac catalog fix serves the existing
 phone build; uploading the standalone archive would regress pairing. The
 provisional archive was stopped. Public downloads, site deployment and Full
 editorial review are deferred.
+
+
+## December 21 Fast delivery: models and LTX controls
+
+Stud0Gen Mac **2.3.0 (20)**, source `17163f4`, is signed, installed and ordinarily
+reopened with all 48 original library entries and the history digest unchanged.
+Reach **1.1.0 (20261221144931)**, source `6e6b415`, is signed and installed with
+existing pairing, permissions and startup settings preserved. Recovery backups
+are retained under `output/backups/2026-12-21-*`.
+
+Phone **1.0.0 (20261221142131)**, source `3b65231`, is uploaded, VALID and
+IN_BETA_TESTING in the existing Internal Testing group. Its exported package
+passes shared Reach pairing, production signing and resource checks; the older
+standalone-pairing limitation recorded above is addressed. Later Mac-only
+recipe/adapter changes are consumed through the updated host. Testing notes name
+Mac build 20.
+
+LTX now exposes start/end images or up to ten timed anchors, individual strength,
+camera motion, negative prompts and audio output on Mac and iPhone. Two real
+49-frame/24-fps videos passed full decoding and audio-presence/absence checks.
+The transitions show visible ghosting/distortion; these are input-plumbing checks,
+not evidence of production motion quality. Nine matched text-to-image samples
+were reviewed. FLUX.3's reference color edit passed after correcting its sampling
+strength; the failed initial edit and failed initial silent delivery are retained
+as evaluation evidence.
+
+All 59 Swift and five MCP/adapter tests passed. Reach service checks passed.
+iPhone unit/UI suites passed with explicit pairing/live-host fixture skips;
+physical-phone end-to-end checks are not claimed. The final UI screenshot was
+reviewed. Details, timings, input semantics, upstream feature boundaries and
+artifacts are in [the completed evaluation](model-evaluation-2026-12-21.md).
+This delivery covers local signed hosts and internal TestFlight, not public DMGs
+or website deployment.

@@ -1,7 +1,7 @@
 # LTX 2.5 on your Mac
 
-Stud0Gen runs LTX 2.5 Fast locally. The iPhone sends the prompt and
-duration to your Mac over its existing Reach pairing. The Mac runs the job
+Stud0Gen runs LTX 2.5 Fast locally. The iPhone sends the prompt, settings and
+selected images to your Mac over its existing Reach pairing. The Mac runs the job
 and saves its MP4 to the library. Keep your Mac awake and your model drive mounted.
 
 ## Set up on the Mac
@@ -57,6 +57,13 @@ motion selected, and a negative prompt supplied. The iPhone requires an updated
 Reach host and Stud0Gen helper advertising `supportsVideoInputs`; older hosts
 keep their existing single-image UI. Uploads remain scoped to the paired phone
 and are retained while a job is unfinished.
+
+Frame positions start at zero; the final position is one less than the clip's
+frame count. Positions must be distinct. Strength ranges from zero to one.
+Start/end conditioning guides the result but does not promise pixel-identical
+output frames. Silent output removes the audio stream without re-encoding video.
+Reach reserves up to 64 staged images and 512 MiB per paired owner, including
+unfinished uploads; each image is limited to 20 MiB.
 
 These controls target the installed local Fast pipeline. Independent subject or
 style reference sheets, IC-LoRA editing, audio-source conditioning and other

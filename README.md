@@ -15,6 +15,14 @@ copying their checkpoint weights:
 - Wan 2.2 TI2V 5B (8-bit)
 - SDXL Base v1.0 (8-bit)
 - FLUX.2 [klein] 9B KV (8-bit S)
+- FLUX.3 [klein] 5.6B (8-bit S)
+- MOSS Image SFT (8-bit S)
+
+The separately installed **LTX 2.5 Fast** engine supports start/end images or up
+to ten timed image anchors, individual keyframe strengths, camera motion,
+negative prompts and optional generated audio across Mac and iPhone. See
+[LTX setup and controls](docs/ltx-video.md). Timed anchors control positions in
+the video; they are not independent subject/style reference images.
 
 The original MiniMax H3 native engine remains available. Model support is a
 specific recipe including companion encoders and VAE files; arbitrary `.ckpt`

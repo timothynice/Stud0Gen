@@ -33,6 +33,11 @@ settings in Reach.
 
 - Studio: canvas-led composer, image/video model catalog, reference photos/files,
   canvas, steps, guidance, seed and negative prompt. Drafts persist on the phone.
+  With an updated Reach/Stud0Gen Mac host, LTX 2.5 Fast offers a start/end image
+  pair or up to ten timed keyframes with individual strengths, camera motion and
+  generated-audio control. These are timeline anchors, not separate subject/style
+  references. Image bytes persist in draft files and remain available for retry
+  and reuse; older hosts do not advertise the advanced controls.
 - Queue: pending and running Mac jobs, explicit cancellation and recovery of
   uncertain submission using the original immutable request UUID. Remove cancels active
   requests first, then removes the entry and any downloaded copy from this device;
