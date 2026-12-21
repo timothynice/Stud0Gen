@@ -32,6 +32,7 @@ public struct Generation: Codable, Identifiable, Equatable {
     public var guidance: Double = 1
     public var fps: Int = 24
     public var inputImage: String = ""
+    public var videoInputs: VideoInputs?
     public var inputVideo: String?
     public var extendSeconds: Int?
     public var model: GenerationModel { ModelCatalog.model(id: modelID) ?? ModelCatalog.h3 }
@@ -50,6 +51,10 @@ public struct Generation: Codable, Identifiable, Equatable {
         guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw H3Error.invalid("Describe what you want to create.") }
         guard prompt.utf8.count <= 8000 else { throw H3Error.invalid("Please keep the prompt under 8,000 bytes.") }
         guard let model = ModelCatalog.model(id: modelID) else { throw H3Error.invalid("Select an available model.") }
+        if let videoInputs {
+            guard model.backend == .ltxDesktop else { throw H3Error.invalid("Advanced frame inputs require LTX 2.5.") }
+            try videoInputs.validate(startImage: inputImage, frames: frames, extending: inputVideo != nil)
+        }
         let maximum = model.backend == .h3 ? 1280 : 2048
         let multiple = model.backend == .h3 ? 32 : 64
         guard width >= 128, height >= 128, width <= maximum, height <= maximum, width % multiple == 0, height % multiple == 0 else { throw H3Error.invalid("Dimensions must be multiples of \(multiple) between 128 and \(maximum).") }
@@ -58,7 +63,7 @@ public struct Generation: Codable, Identifiable, Equatable {
         }
         if model.backend == .ltxDesktop {
             guard GenerationPresets.ltx25Canvases.contains("\(width) × \(height)"), fps == 24,
-                  negativePrompt.isEmpty, steps == model.defaultSteps, guidance == model.defaultGuidance else {
+                  steps == model.defaultSteps, guidance == model.defaultGuidance else {
                 throw H3Error.invalid("LTX 2.5 uses its canvas presets, 24 fps and fixed Fast sampling.")
             }
         }
@@ -80,7 +85,7 @@ public struct Generation: Codable, Identifiable, Equatable {
     }
     private enum CodingKeys: String, CodingKey {
         case id, created, prompt, width, height, frames, seed, mode, state, detail, elapsed, output, preview, thumbnail
-        case modelID, negativePrompt, steps, guidance, fps, inputImage, inputVideo, extendSeconds
+        case modelID, negativePrompt, steps, guidance, fps, inputImage, inputVideo, extendSeconds, videoInputs
     }
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -104,6 +109,7 @@ public struct Generation: Codable, Identifiable, Equatable {
         guidance = try values.decodeIfPresent(Double.self, forKey: .guidance) ?? 1
         fps = try values.decodeIfPresent(Int.self, forKey: .fps) ?? 24
         inputImage = try values.decodeIfPresent(String.self, forKey: .inputImage) ?? ""
+        videoInputs = try values.decodeIfPresent(VideoInputs.self, forKey: .videoInputs)
         inputVideo = try values.decodeIfPresent(String.self, forKey: .inputVideo)
         extendSeconds = try values.decodeIfPresent(Int.self, forKey: .extendSeconds)
     }

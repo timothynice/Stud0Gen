@@ -47,3 +47,17 @@ and saves its MP4 to the library. Keep your Mac awake and your model drive mount
 The supported combinations above are a subset of the
 [LTX Desktop hardware and model options](https://github.com/Lightricks/LTX-Desktop/blob/main/docs/hardware-compatibility.md).
 The separate backend and weights each have their own upstream terms.
+
+## Frame and motion controls
+
+Mac and iPhone expose start/end images, or up to ten timed keyframes with
+individual strengths. Choose frames within the duration; clear start/end images
+before switching to timed keyframes. Audio can be enabled or disabled, camera
+motion selected, and a negative prompt supplied. The iPhone requires an updated
+Reach host and Stud0Gen helper advertising `supportsVideoInputs`; older hosts
+keep their existing single-image UI. Uploads remain scoped to the paired phone
+and are retained while a job is unfinished.
+
+These controls target the installed local Fast pipeline. Independent subject or
+style reference sheets, IC-LoRA editing, audio-source conditioning and other
+pipeline families are not represented as interchangeable image slots.

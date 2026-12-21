@@ -46,7 +46,10 @@ final class WorkspaceStore: ObservableObject {
     @Published var error: String?
     @Published var notice: String?
     @Published var draft: GenerationDraft {
-        didSet { if let data = try? JSONEncoder().encode(draft) { UserDefaults.standard.set(data, forKey: "mobileDraft") } }
+        didSet {
+            if let data = try? JSONEncoder().encode(draft) { UserDefaults.standard.set(data, forKey: "mobileDraft") }
+            for id in oldValue.videoImageIDs.subtracting(draft.videoImageIDs) { try? FileManager.default.removeItem(at: videoImageURL(id)) }
+        }
     }
     @Published var reference: Data? {
         didSet {
@@ -119,6 +122,12 @@ final class WorkspaceStore: ObservableObject {
                     models = fixture
                     draft.apply(unsupported)
                 }
+            }
+            if ProcessInfo.processInfo.environment["STUDIO_REVIEW_VIDEO_INPUTS"] == "1" {
+                let catalog = Data("""
+                [{"id":"ltx25-fast","name":"LTX 2.5 Fast","mediaKind":"video","supportsInputImage":true,"supportsVideoInputs":true,"defaultWidth":1024,"defaultHeight":576,"defaultFrames":121,"defaultSteps":8,"defaultGuidance":1}]
+                """.utf8)
+                if let fixture = try? JSONDecoder().decode([ReachRemoteModel].self, from: catalog), let model = fixture.first { models = fixture; draft.apply(model); draft.prompt = "A yellow teapot turns in warm light." }
             }
             let image = ReachGenerationRequest(modelID: "sdxl", prompt: "Tall watercolor", frames: 49)
             let video = ReachGenerationRequest(modelID: "h3", prompt: "An animated shoreline", frames: 22)
@@ -458,8 +467,30 @@ final class WorkspaceStore: ObservableObject {
                !jobs.contains(where: { $0.id == source && $0.hasResult && $0.isVideo }) {
                 throw WorkspaceError.message("This source video is no longer available on the connected Mac.")
             }
+            if model?.supportsVideoInputs != true && (draft.endImageID != nil || !(draft.videoFrames ?? []).isEmpty || draft.generateAudio == false || (draft.cameraMotion ?? "none") != "none") {
+                throw WorkspaceError.message("Update Stud0Gen and Reach on your Mac to use advanced video inputs.")
+            }
             let data = draft.sourceJobID == nil ? reference : nil
-            let request = try draft.request(referenceID: data == nil ? nil : UUID())
+            var request = try draft.request(referenceID: data == nil ? nil : UUID())
+            if draft.modelID == "ltx25-fast", draft.sourceJobID == nil, model?.supportsVideoInputs == true {
+                let frames = draft.videoFrames ?? []
+                guard frames.count <= 10, Set(frames.map(\.frameIndex)).count == frames.count,
+                      frames.allSatisfy({ (0..<draft.frames).contains($0.frameIndex) && $0.strength.isFinite && (0...1).contains($0.strength) }),
+                      frames.isEmpty || (data == nil && draft.endImageID == nil),
+                      draft.endImageID == nil || data != nil else { throw WorkspaceError.message("Use start/end images or up to ten distinct timed keyframes within the clip.") }
+                var inputs = ReachVideoInputs(audio: draft.generateAudio ?? true)
+                inputs.cameraMotion = draft.cameraMotion
+                if let end = draft.endImageID {
+                    let id = UUID(); inputs.endReferenceID = id
+                    try files.write(Data(contentsOf: videoImageURL(end)), to: files.reference(hostID: hostID, id: id))
+                }
+                for frame in frames {
+                    let id = UUID()
+                    inputs.keyframes.append(ReachVideoFrame(referenceID: id, frameIndex: frame.frameIndex, strength: frame.strength))
+                    try files.write(Data(contentsOf: videoImageURL(frame.id)), to: files.reference(hostID: hostID, id: id))
+                }
+                request.videoInputs = inputs
+            }
             if let data { try files.write(data, to: files.reference(hostID: hostID, id: request.id)) }
             let record = MobileJob(request: request, status: ReachRemoteJob(id: request.id, state: "Pending", detail: "Submission not yet confirmed. Resume this request if the connection is interrupted."), createdAt: Date(), confirmed: false, startedOnThisDevice: true)
             jobs.insert(record, at: 0)
@@ -479,6 +510,14 @@ final class WorkspaceStore: ObservableObject {
                 try await transfers.uploadReference(id: referenceID, png: bytes) { [weak self] sent, total in
                     guard self?.sessionID == session else { return }
                     self?.activity = "Sending reference"; self?.transferProgress = Double(sent) / Double(max(1, total))
+                }
+                try requireSession(session)
+            }
+            for referenceID in record.request.videoInputs?.referenceIDs ?? [] {
+                let bytes = try Data(contentsOf: files.reference(hostID: hostID, id: referenceID))
+                try await transfers.uploadReference(id: referenceID, png: bytes) { [weak self] sent, total in
+                    guard self?.sessionID == session else { return }
+                    self?.activity = "Sending video images"; self?.transferProgress = Double(sent) / Double(max(1, total))
                 }
                 try requireSession(session)
             }
@@ -582,12 +621,31 @@ final class WorkspaceStore: ObservableObject {
         value.width = record.request.width ?? value.width; value.height = record.request.height ?? value.height
         value.frames = record.request.frames ?? value.frames; value.steps = record.request.steps ?? value.steps
         value.guidance = record.request.guidance ?? value.guidance; value.seed = record.request.seed.map(String.init) ?? ""
+        if let inputs = record.request.videoInputs, let hostID {
+            value.generateAudio = inputs.audio
+            value.cameraMotion = inputs.cameraMotion
+            if let end = inputs.endReferenceID, let png = try? Data(contentsOf: files.reference(hostID: hostID, id: end)) {
+                let id = UUID()
+                if (try? files.write(png, to: videoImageURL(id))) != nil { value.endImageID = id }
+            }
+            value.videoFrames = inputs.keyframes.compactMap { frame in
+                guard let png = try? Data(contentsOf: files.reference(hostID: hostID, id: frame.referenceID)) else { return nil }
+                let restored = DraftVideoFrame(frameIndex: frame.frameIndex, strength: frame.strength)
+                guard (try? files.write(png, to: videoImageURL(restored.id))) != nil else { return nil }
+                return restored
+            }
+            if value.videoFrames?.count != inputs.keyframes.count || (inputs.endReferenceID != nil && value.endImageID == nil) {
+                error = "Some video images are no longer saved on this device. Add them again before generating."
+            }
+        }
         let savedReference = referenceURL(record).flatMap { try? Data(contentsOf: $0) }
         draft = value; reference = savedReference; selectedTab = 0
         if savedReference != nil { notice = "Settings and reference image copied." }
         else if record.request.referenceID != nil { notice = "Settings copied. The original reference is no longer saved on this device." }
         else { notice = "Settings copied." }
     }
+    func videoImageURL(_ id: UUID) -> URL { files.root.appendingPathComponent("video-draft-\(id.uuidString).png") }
+
     func setReference(_ data: Data) throws {
         guard draft.sourceJobID == nil else { return }
         guard data.count <= 20 * 1024 * 1024 else { throw WorkspaceError.message("Choose a reference under 20 MB.") }

@@ -11,6 +11,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parent.parent
 FIELDS = {
+    "videoInputs": {"type": "object", "description": "LTX 2.5 only: endImage (absolute path), keyframes (imagePath, frameIndex, strength), audio (boolean). Up to ten timed keyframes instead of start/end images.", "properties": {"cameraMotion": {"type": "string", "enum": ["none", "dolly_in", "dolly_out", "dolly_left", "dolly_right", "jib_up", "jib_down", "static", "focus_shift"]}, "endImage": {"type": "string"}, "audio": {"type": "boolean"}, "keyframes": {"type": "array", "maxItems": 10, "items": {"type": "object", "properties": {"imagePath": {"type": "string"}, "frameIndex": {"type": "integer"}, "strength": {"type": "number"}}, "required": ["imagePath", "frameIndex", "strength"], "additionalProperties": False}}}, "additionalProperties": False},
     "id": {"type": "string", "description": "Optional UUID for this job."},
     "modelID": {"type": "string", "description": "ID returned by models."},
     "prompt": {"type": "string"},
@@ -19,7 +20,7 @@ FIELDS = {
     "frames": {"type": "integer"}, "steps": {"type": "integer"},
     "guidance": {"type": "number"},
     "seed": {"type": "integer", "minimum": 0, "maximum": 4294967295},
-    "inputImage": {"type": "string", "description": "Absolute path to a local reference image."},
+    "inputImage": {"type": "string", "description": "Absolute path to one local image: a start image for video, a reference image for stills. No end-frame or multiple-image inputs."},
     "mode": {"type": "string", "description": "H3 only: Fast · 4 steps or Base · 49 steps."},
 }
 
@@ -61,7 +62,8 @@ def call(name, args):
     for field, value in args.items():
         rule = properties[field]
         kind = rule["type"]
-        valid = (isinstance(value, str) if kind == "string" else
+        valid = (isinstance(value, dict) if kind == "object" else
+                 isinstance(value, str) if kind == "string" else
                  isinstance(value, int) and not isinstance(value, bool) if kind == "integer" else
                  isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value))
         if not valid:

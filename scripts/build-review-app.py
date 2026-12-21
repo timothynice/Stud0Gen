@@ -3,6 +3,7 @@
 import argparse
 import datetime
 import json
+import os
 from pathlib import Path
 import plistlib
 import shutil
@@ -45,7 +46,7 @@ def build_review_app(launch=False):
             "LSMinimumSystemVersion": "14.0",
             "NSHighResolutionCapable": True,
             "NSRemovableVolumesUsageDescription": "Read locally selected model files for this isolated review.",
-            "LSEnvironment": {"STUD0GEN_LIBRARY": str(library)},
+            "LSEnvironment": {"STUD0GEN_LIBRARY": str(library), **{key: os.environ[key] for key in ["STUD0GEN_METADATA_ROOT"] if key in os.environ}},
         }
         with (app / "Contents" / "Info.plist").open("wb") as handle:
             plistlib.dump(info, handle)

@@ -51,12 +51,12 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(restored.mediaKind, .video)
         XCTAssertEqual(restored.output, original.output)
     }
-    func testModelCatalogHasSixDrawThingsRecipesAndBothOtherBackends() {
-        XCTAssertEqual(ModelCatalog.builtIn.filter { $0.backend == .drawThings }.count, 6)
+    func testModelCatalogHasEightDrawThingsRecipesAndBothOtherBackends() {
+        XCTAssertEqual(ModelCatalog.builtIn.filter { $0.backend == .drawThings }.count, 8)
         XCTAssertEqual(ModelCatalog.model(id: "ltx25-fast"), ModelCatalog.ltx25)
         XCTAssertEqual(ModelCatalog.model(id: "h3"), ModelCatalog.h3)
         XCTAssertEqual(Set(ModelCatalog.all.map(\.id)).count, ModelCatalog.all.count)
-        XCTAssertEqual(ModelCatalog.all.filter { $0.mediaKind == .image }.count, 3)
+        XCTAssertEqual(ModelCatalog.all.filter { $0.mediaKind == .image }.count, 5)
         for model in ModelCatalog.all {
             let job = Generation(prompt: "A test scene", width: model.defaultWidth, height: model.defaultHeight, frames: model.defaultFrames, modelID: model.id, steps: model.defaultSteps, guidance: model.defaultGuidance, fps: model.fps)
             XCTAssertNoThrow(try job.validate(), model.name)

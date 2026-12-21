@@ -18,7 +18,8 @@ struct StudioView: View {
     private var referenceUnsupported: Bool { store.model?.supportsInputImage == false }
     private var fps: Int { store.model?.fps ?? GenerationPresets.frameRate(store.draft.modelID) }
     var body: some View {
-        let referenceTitle = store.reference == nil ? "Reference" : "Reference added"
+        let imageRole = store.model?.mediaKind.lowercased() == "video" ? "Start image" : "Reference"
+        let referenceTitle = store.reference == nil ? imageRole : imageRole + " added"
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if extending {
@@ -86,14 +87,19 @@ struct StudioView: View {
                                     .accessibilityLabel("Extension duration")
                             }
                         }
+                        if !extending, store.model?.supportsVideoInputs == true { VideoInputsView(store: store) }
                         if !extending, let reference = store.reference, let image = UIImage(data: reference) {
                             HStack(spacing: 12) {
                                 Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56)
                                     .clipShape(RoundedRectangle(cornerRadius: 10)).allowsHitTesting(false)
-                                Text("Reference image").font(StudioTheme.font(12))
+                                Text(store.model?.mediaKind.lowercased() == "video" ? "Start image" : "Reference image").font(StudioTheme.font(12))
                                 Spacer()
                                 Button { store.reference = nil; photo = nil } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }.accessibilityLabel("Remove reference")
                             }
+                        }
+                        if !extending, let model = store.model, !referenceUnsupported, model.supportsVideoInputs != true {
+                            Text(model.mediaKind.lowercased() == "video" ? "One start image. End frames, timed keyframes and separate subject/style references are not supported." : "One reference image per generation.")
+                                .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
                         }
                         if !extending, let model = store.model, referenceUnsupported {
                             Text("\(model.name) doesn’t support reference images.")

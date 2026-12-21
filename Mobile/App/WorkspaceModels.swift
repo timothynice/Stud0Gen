@@ -1,6 +1,11 @@
 import Foundation
 import ReachKit
 
+struct DraftVideoFrame: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var frameIndex: Int
+    var strength = 1.0
+}
 struct GenerationDraft: Codable, Equatable {
     var prompt = ""
     var negativePrompt = ""
@@ -15,8 +20,15 @@ struct GenerationDraft: Codable, Equatable {
     var sourceJobID: UUID?
     var extendSeconds: Int?
     var sourceFPS: Int?
+    var videoFrames: [DraftVideoFrame]?
+    var endImageID: UUID?
+    var generateAudio: Bool?
+    var cameraMotion: String?
+
+    var videoImageIDs: Set<UUID> { Set((videoFrames ?? []).map(\.id) + [endImageID].compactMap { $0 }) }
 
     mutating func apply(_ model: ReachRemoteModel) {
+        videoFrames = nil; endImageID = nil; cameraMotion = nil; generateAudio = nil
         sourceJobID = nil; extendSeconds = nil; sourceFPS = nil
         modelID = model.id; kind = model.mediaKind.lowercased()
         if !GenerationPresets.supportsNegativePrompt(model.recipeID) { negativePrompt = "" }

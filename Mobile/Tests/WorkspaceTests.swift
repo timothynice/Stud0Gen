@@ -5,6 +5,25 @@ import UIKit
 @testable import Studi0Gen
 
 final class WorkspaceTests: XCTestCase {
+    func testVideoDraftStoresImageIdentifiersInsteadOfImageBytes() throws {
+        var draft = GenerationDraft()
+        draft.videoFrames = (0..<10).map { DraftVideoFrame(frameIndex: $0 * 4) }
+        draft.endImageID = UUID()
+        let data = try JSONEncoder().encode(draft)
+        XCTAssertLessThan(data.count, 2000)
+        XCTAssertEqual(try JSONDecoder().decode(GenerationDraft.self, from: data), draft)
+        XCTAssertEqual(draft.videoImageIDs.count, 11)
+    }
+    func testVideoInputsSurviveRetryEncoding() throws {
+        var request = ReachGenerationRequest(modelID: "ltx25-fast", prompt: "A coastal scene")
+        let imageID = UUID()
+        request.videoInputs = ReachVideoInputs(keyframes: [ReachVideoFrame(referenceID: imageID, frameIndex: 48, strength: 0.75)], audio: false)
+        let restored = try JSONDecoder().decode(ReachGenerationRequest.self, from: JSONEncoder().encode(request))
+        XCTAssertEqual(restored.id, request.id)
+        XCTAssertEqual(restored.videoInputs, request.videoInputs)
+        XCTAssertEqual(restored.videoInputs?.referenceIDs, [imageID])
+    }
+
     func testRetryIntentSurvivesPersistenceWithSameIDAndReference() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

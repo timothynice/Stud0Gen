@@ -1,6 +1,20 @@
 import XCTest
 
 final class WorkspaceUITests: XCTestCase {
+    @MainActor func testVideoInputControlsAreCapabilityGated() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-preview"]
+        app.launchEnvironment["STUDIO_REVIEW_VIDEO_INPUTS"] = "1"
+        app.launch()
+        let toggle = app.switches["Generate audio"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        if !toggle.isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["Add timed keyframe…"].exists)
+        XCTAssertFalse(app.buttons["Choose end image…"].isEnabled)
+        XCTAssertTrue(app.descendants(matching: .any)["video-camera-motion"].exists)
+        app.swipeUp(); app.swipeUp()
+        let screenshot = XCTAttachment(screenshot: app.screenshot()); screenshot.lifetime = .keepAlways; add(screenshot)
+    }
     override func setUpWithError() throws { continueAfterFailure = false }
     @MainActor func testStudioUsesDraftCanvasAndLibraryUsesFileType() {
         let app = XCUIApplication()

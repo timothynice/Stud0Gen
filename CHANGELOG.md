@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.0 — December 21, 2026
+
+- Add LTX 2.5 start/end images and up to ten timed keyframes with individual strengths on Mac and iPhone.
+- Add local camera-motion choices, audio output control and negative prompts.
+- Preserve frame images and settings for queued jobs and reuse; upload phone inputs through scoped Reach references.
+- Advertise advanced input capability so older hosts retain their existing controls.
+- Add FLUX.3 klein and MOSS Image SFT recipes with model-specific defaults.
+- Distinguish start images from still-image references and explain temporal anchors versus subject/style references.
+
 ## 2.2.1 — December 10, 2026
 
 - Refreshed Explore, Project Looks and Asset Kits with integrated slate surfaces, Poppins typography and clearer next steps.

@@ -99,7 +99,6 @@ enum DrawThingsRunner {
             let source = drawData.appendingPathComponent("Library/Caches/net/\(name)")
             if manager.fileExists(atPath: source.path), let bytes = try? Data(contentsOf: source) { try bytes.write(to: cache.appendingPathComponent(name), options: .atomic) }
         }
-        if importedSpecification == nil, let bytes = try? Data(contentsOf: models.appendingPathComponent("custom_lora.json")) { try bytes.write(to: directory.appendingPathComponent("custom_lora.json"), options: .atomic) }
         return directory
     }
 }

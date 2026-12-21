@@ -247,3 +247,38 @@ Example:
 
 The Mac writes a new combined MP4 and keeps the source. A paired phone uses
 its own completed job ID instead of sending file paths.
+
+## Image input roles in Stud0Gen
+
+`inputImage` is a start image for video and a reference image for stills. Draw
+Things recipes expose one image. LTX 2.5 Fast additionally accepts `videoInputs`:
+
+```json
+{
+  "modelID": "ltx25-fast",
+  "prompt": "The yellow teapot turns slowly in warm studio light.",
+  "inputImage": "/absolute/start.png",
+  "frames": 49,
+  "videoInputs": {
+    "endImage": "/absolute/end.png",
+    "audio": true,
+    "cameraMotion": "dolly_in"
+  }
+}
+```
+
+Instead of start/end images, omit `inputImage` and `endImage` and pass
+`videoInputs.keyframes`: up to ten objects with `imagePath`, `frameIndex` and
+`strength` (0–1). Frame indices are zero-based, distinct and within the chosen
+clip. These are temporal anchors, not independent subject/style references.
+Start/end conditioning does not promise pixel-identical output frames.
+
+Camera choices: `none`, `dolly_in`, `dolly_out`, `dolly_left`, `dolly_right`,
+`jib_up`, `jib_down`, `static`, `focus_shift`. Negative prompts are passed to
+local LTX negative guidance. `audio` defaults to true. Extension is a separate
+operation and cannot combine these generation inputs. All images are copied
+into the job folder. Reuse preserves the settings and available images.
+
+FLUX.3 klein (`flux3-klein`) defaults to 16 steps/guidance 1; MOSS Image SFT
+(`moss-image`) defaults to 30 steps/guidance 3. Both use existing separately
+installed Draw Things weights and remain offline during generation.

@@ -44,7 +44,7 @@ public enum GenerationPresets {
     }
 
     public static func supportsNegativePrompt(_ recipe: String) -> Bool {
-        ["sdxl", "sd1", "wan22-ti2v"].contains(recipe)
+        ["sdxl", "sd1", "wan22-ti2v", "moss-image", ltx25].contains(recipe)
     }
 
     public static func canvases(_ recipe: String, video: Bool, width: Int, height: Int) -> [String] {
@@ -68,9 +68,10 @@ public enum GenerationPresets {
         switch recipe {
         case ltx25: return [8]
         case "h3": return [4, 49]
-        case "sd1", "sdxl": presets = [15, 20, 25, 30, 40, 50, 60]
+        case "sd1", "sdxl", "moss-image": presets = [15, 20, 25, 30, 40, 50, 60]
         case "wan22-ti2v": presets = [10, 15, 20, 25, 30, 40, 50]
         case "flux2-klein": presets = [4, 6, 8]
+        case "flux3-klein": presets = [12, 16, 20]
         case "ernie-turbo": presets = [4, 6, 8, 10, 12]
         default: presets = [4, 8, 12, 16]
         }
@@ -80,7 +81,7 @@ public enum GenerationPresets {
     public static func guidance(_ recipe: String, default value: Double) -> [Double] {
         let presets: [Double]
         switch recipe {
-        case "sd1", "sdxl": presets = [3, 4, 5, 6, 7, 7.5, 8, 9, 10, 12]
+        case "sd1", "sdxl", "moss-image": presets = [3, 4, 5, 6, 7, 7.5, 8, 9, 10, 12]
         case "wan22-ti2v": presets = [2, 3, 4, 5, 6, 7, 8]
         default: presets = [1]
         }

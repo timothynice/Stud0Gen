@@ -300,19 +300,21 @@ struct ContentView: View {
                     Text("Negative prompt").font(Studi0Theme.font(size: 10)).foregroundStyle(.secondary)
                     Studi0Field(placeholder: "What to leave out (optional)", text: $studio.negativePrompt)
                 }
-                if studio.inputVideo == nil && studio.model.supportsInputImage {
+                if studio.inputVideo == nil && studio.model.backend == .ltxDesktop { VideoInputsView(studio: studio) }
+                if studio.inputVideo == nil && studio.model.supportsInputImage && studio.videoInputs.keyframes.isEmpty {
                     HStack {
-                        Button { studio.chooseInputImage() } label: { Label("Reference image…", systemImage: "photo.badge.plus") }
-                        if !studio.inputImage.isEmpty { Button { studio.inputImage = "" } label: { Image(systemName: "xmark.circle") }.help("Remove reference image") }
+                        Button { studio.chooseInputImage() } label: { Label(studio.model.inputImageLabel + "…", systemImage: "photo.badge.plus") }
+                        if !studio.inputImage.isEmpty { Button { studio.inputImage = "" } label: { Image(systemName: "xmark.circle") }.help("Remove " + studio.model.inputImageLabel.lowercased()) }
                     }.buttonStyle(Studi0ButtonStyle()).font(Studi0Theme.font(size: 11))
+                    Text(studio.model.imageInputGuidance).font(.caption).foregroundStyle(.secondary)
                     if !studio.inputImage.isEmpty {
                         HStack(spacing: 8) {
                             if let reference = NSImage(contentsOfFile: studio.inputImage) {
                                 Image(nsImage: reference).resizable().scaledToFit().frame(width: 44, height: 44)
                                     .clipShape(RoundedRectangle(cornerRadius: 5)).accessibilityHidden(true)
-                                Text("Reference attached")
+                                Text(studio.model.inputImageLabel + " attached")
                             } else {
-                                Text("Reference image missing. Choose it again.")
+                                Text(studio.model.inputImageLabel + " missing. Choose it again.")
                             }
                         }.font(.caption).foregroundStyle(.secondary)
                     }
@@ -447,7 +449,7 @@ struct OverlayTextEditor: NSViewRepresentable {
         let scroll = NSScrollView(); scroll.drawsBackground = false
         scroll.hasVerticalScroller = true; scroll.scrollerStyle = .overlay; scroll.autohidesScrollers = false
         let view = NSTextView(); view.isRichText = false; view.drawsBackground = false
-        view.font = NSFont(name: "Poppins-Regular", size: 13); view.textColor = .labelColor
+        view.font = NSFont(name: "Poppins-Regular", size: 13) ?? NSFont.systemFont(ofSize: 13); view.textColor = .labelColor
         view.insertionPointColor = NSColor(calibratedRed: 1, green: 0.982, blue: 0.46, alpha: 1)
         view.selectedTextAttributes = [.backgroundColor: NSColor(calibratedRed: 1, green: 0.982, blue: 0.46, alpha: 0.3), .foregroundColor: NSColor.labelColor]
         view.isVerticallyResizable = true; view.isHorizontallyResizable = false

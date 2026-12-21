@@ -17,6 +17,7 @@ import H3Core
     @Published var steps = 25
     @Published var guidance = 7.0
     @Published var inputImage = ""
+    @Published var videoInputs = VideoInputs()
     @Published var inputVideo: String? {
         didSet {
             guard inputVideo != oldValue else { return }
@@ -96,7 +97,7 @@ import H3Core
         let choice = model
         resolution = "\(choice.defaultWidth) × \(choice.defaultHeight)"
         frames = choice.defaultFrames; steps = choice.defaultSteps; guidance = choice.defaultGuidance
-        inputImage = ""; inputVideo = nil; extendSeconds = 10; negativePrompt = ""; mode = "Fast · 4 steps"
+        inputImage = ""; videoInputs = VideoInputs(); inputVideo = nil; extendSeconds = 10; negativePrompt = ""; mode = "Fast · 4 steps"
     }
     @discardableResult func chooseDrawThingsModels() -> Bool {
         let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false
@@ -151,7 +152,7 @@ import H3Core
     init(resources suppliedResources: URL? = nil, libraryRoot: URL? = nil, preferences: UserDefaults = .standard, scratchReserveBytes: Int64 = 45 * 1024 * 1024 * 1024) {
         self.preferences = preferences
         self.scratchReserveBytes = scratchReserveBytes
-        resources = suppliedResources ?? Bundle.main.resourceURL ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources")
+        resources = suppliedResources ?? ProcessInfo.processInfo.environment["STUD0GEN_RESOURCES"].map { URL(fileURLWithPath: $0) } ?? Bundle.main.resourceURL ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources")
         manifest = (try? JSONDecoder().decode([ModelFile].self, from: Data(contentsOf: resources.appendingPathComponent("models.json")))) ?? []
         // Preserve pre-rename configuration as read-only migration input.
         let override = ProcessInfo.processInfo.environment["STUD0GEN_LIBRARY"] ?? ProcessInfo.processInfo.environment["H3LOCAL_LIBRARY"]
@@ -216,12 +217,20 @@ import H3Core
     }
     func reuse(_ item: Generation) {
         selectModel(item.modelID); negativePrompt = item.negativePrompt; steps = item.steps; guidance = item.guidance
+        videoInputs = item.videoInputs ?? VideoInputs()
         inputImage = item.inputImage
         if !inputImage.isEmpty, !FileManager.default.fileExists(atPath: inputImage) {
             let saved = library.root.appendingPathComponent("Generations/\(item.id.uuidString)")
                 .appendingPathComponent(URL(fileURLWithPath: inputImage).lastPathComponent)
             if FileManager.default.fileExists(atPath: saved.path) { inputImage = saved.path }
         }
+        func restoredImage(_ path: String) -> String {
+            if FileManager.default.fileExists(atPath: path) { return path }
+            let saved = library.root.appendingPathComponent("Generations/\(item.id.uuidString)").appendingPathComponent(URL(fileURLWithPath: path).lastPathComponent)
+            return FileManager.default.fileExists(atPath: saved.path) ? saved.path : path
+        }
+        if let end = videoInputs.endImage { videoInputs.endImage = restoredImage(end) }
+        for index in videoInputs.keyframes.indices { videoInputs.keyframes[index].imagePath = restoredImage(videoInputs.keyframes[index].imagePath) }
         inputVideo = item.inputVideo; extendSeconds = item.extendSeconds ?? 10
         prompt = item.prompt; resolution = "\(item.width) × \(item.height)"; frames = item.frames; seed = "\(item.seed)"; mode = item.mode
     }
@@ -279,6 +288,7 @@ import H3Core
             guard let number = UInt32(seed) else { throw H3Error.invalid("Seed must be a whole number from 0 to 4,294,967,295.") }
             let samplingSteps = model.backend == .h3 ? (mode.hasPrefix("Fast") ? 4 : 49) : steps
             var job = Generation(prompt: prompt.trimmingCharacters(in: .whitespacesAndNewlines), width: dimensions[0], height: dimensions[1], frames: frames, seed: number, mode: mode, modelID: modelID, negativePrompt: negativePrompt, steps: samplingSteps, guidance: guidance, fps: model.fps, inputImage: inputImage)
+            job.videoInputs = model.backend == .ltxDesktop && inputVideo == nil ? videoInputs : nil
             job.inputVideo = inputVideo; job.extendSeconds = inputVideo == nil ? nil : extendSeconds
             if let requested { job.id = requested.id }
             try job.validate()
@@ -304,6 +314,7 @@ import H3Core
                 try FileManager.default.copyItem(at: original, to: saved)
                 job.inputImage = saved.path
             }
+            try job.videoInputs?.preserve(in: folder)
             job.output = folder.appendingPathComponent(model.backend == .h3 ? "video.webm" : (model.mediaKind == .image ? "image.png" : "video.mp4")).path
             job.preview = model.backend == .h3 ? folder.appendingPathComponent("video.mp4").path : job.output
             job.thumbnail = folder.appendingPathComponent("poster.jpg").path

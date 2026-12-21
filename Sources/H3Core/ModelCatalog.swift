@@ -17,6 +17,7 @@ public struct GenerationModel: Identifiable, Codable, Equatable {
     public let defaultSteps: Int
     public let defaultGuidance: Double
     public let fps: Int
+    public var supportsVideoInputs: Bool { backend == .ltxDesktop }
     public let supportsInputImage: Bool
     public var imported: ImportedModelInfo? = nil
     public var recipeID: String { imported?.profileID ?? id }
@@ -58,6 +59,8 @@ public enum ModelCatalog {
         GenerationModel(id: "wan22-ti2v", name: "Wan 2.2 TI2V 5B (8-bit)", backend: .drawThings, mediaKind: .video, filename: "wan_v2.2_5b_ti2v_q8p.ckpt", requiredFiles: ["wan_v2.2_5b_ti2v_q8p.ckpt", "wan_v2.2_video_vae_f16.ckpt", "umt5_xxl_encoder_q8p.ckpt", "umt5_xxl_encoder_q8p.ckpt-tensordata"], defaultWidth: 640, defaultHeight: 384, defaultFrames: 49, defaultSteps: 20, defaultGuidance: 5, fps: 24, supportsInputImage: true),
         GenerationModel(id: "sdxl", name: "SDXL Base v1.0 (8-bit)", backend: .drawThings, mediaKind: .image, filename: "sd_xl_base_1.0_q6p_q8p.ckpt", requiredFiles: ["sd_xl_base_1.0_q6p_q8p.ckpt", "sdxl_vae_v1.0_f16.ckpt", "clip_vit_l14_f16.ckpt", "open_clip_vit_bigg14_f16.ckpt"], defaultWidth: 1024, defaultHeight: 1024, defaultFrames: 1, defaultSteps: 25, defaultGuidance: 7, fps: 24, supportsInputImage: true),
         GenerationModel(id: "flux2-klein", name: "FLUX.2 [klein] 9B KV (8-bit S)", backend: .drawThings, mediaKind: .image, filename: "flux_2_klein_9b_kv_i8x.ckpt", requiredFiles: ["flux_2_klein_9b_kv_i8x.ckpt", "flux_2_vae_f16.ckpt", "qwen_3_8b_q8p.ckpt", "qwen_3_8b_q8p.ckpt-tensordata"], defaultWidth: 1024, defaultHeight: 1024, defaultFrames: 1, defaultSteps: 4, defaultGuidance: 1, fps: 24, supportsInputImage: true),
+        GenerationModel(id: "flux3-klein", name: "FLUX.3 [klein] 5.6B (8-bit S)", backend: .drawThings, mediaKind: .image, filename: "flux_3_klein_i8x.ckpt", requiredFiles: ["flux_3_klein_i8x.ckpt", "qwen_3_vl_4b_instruct_i8x.ckpt", "flux_2_vae_f16.ckpt"], defaultWidth: 1024, defaultHeight: 1024, defaultFrames: 1, defaultSteps: 16, defaultGuidance: 1, fps: 24, supportsInputImage: true),
+        GenerationModel(id: "moss-image", name: "MOSS Image SFT (8-bit S)", backend: .drawThings, mediaKind: .image, filename: "moss_image_sft_i8x.ckpt", requiredFiles: ["moss_image_sft_i8x.ckpt", "qwen_3.5_9b_i5x.ckpt", "flux_2_vae_f16.ckpt"], defaultWidth: 1024, defaultHeight: 1024, defaultFrames: 1, defaultSteps: 30, defaultGuidance: 3, fps: 24, supportsInputImage: false),
         ltx25, h3
     ]
     public static func model(id: String) -> GenerationModel? { all.first { $0.id == id } }

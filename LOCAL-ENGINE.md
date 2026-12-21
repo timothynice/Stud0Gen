@@ -1,7 +1,7 @@
 # Stud0Gen local inference engine
 
-Stud0Gen keeps the original bundled H3 runtime and supports the six existing
-Draw Things checkpoints through the official `draw-things-cli` executable.
+Stud0Gen keeps the original bundled H3 runtime and supports eight curated
+Draw Things recipes, including FLUX.3 klein and MOSS Image SFT, through the official `draw-things-cli` executable.
 These Draw Things `.ckpt` files are engine-specific stores, not interchangeable
 with arbitrary Stable Diffusion / GGUF checkpoint files.
 

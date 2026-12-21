@@ -9,9 +9,15 @@ enum LTXRunner {
         let resolution = max(job.width, job.height) == 1280 ? "720p" : "540p"
         var parameters: [String: Any] = [
             "output": job.output, "seconds": (job.frames - 1) / job.fps, "prompt": job.prompt,
-            "seed": job.seed, "resolution": resolution, "aspect": job.width < job.height ? "9:16" : "16:9"
+            "negativePrompt": job.negativePrompt, "seed": job.seed, "resolution": resolution, "aspect": job.width < job.height ? "9:16" : "16:9"
         ]
         if !job.inputImage.isEmpty { parameters["inputImage"] = job.inputImage }
+        if let inputs = job.videoInputs {
+            parameters["audio"] = inputs.audio
+            parameters["cameraMotion"] = inputs.cameraMotion ?? "none"
+            parameters["lastImagePath"] = inputs.endImage
+            parameters["keyframes"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(inputs.keyframes))
+        }
         if let path = job.inputVideo, let seconds = job.extendSeconds {
             parameters["inputVideo"] = path; parameters["extendSeconds"] = seconds
         }

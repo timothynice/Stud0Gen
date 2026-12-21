@@ -99,11 +99,17 @@ struct QueueView: View {
                             MediaThumbnail(url: url, video: false).frame(width: 68, height: 60)
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
                         }
-                        Label(reference == nil ? "Reference attached on Mac" : "Reference image", systemImage: "photo")
+                        Label(record.isVideo ? (reference == nil ? "Start image attached on Mac" : "Start image") : (reference == nil ? "Reference attached on Mac" : "Reference image"), systemImage: "photo")
                             .font(StudioTheme.font(11)).foregroundStyle(StudioTheme.muted)
                     }
                 }
                 VStack(spacing: 6) {
+                    if let inputs = request.videoInputs {
+                        if inputs.endReferenceID != nil { setting("End image", "Attached") }
+                        if !inputs.keyframes.isEmpty { setting("Keyframes", inputs.keyframes.map { String($0.frameIndex) }.joined(separator: ", ")) }
+                        setting("Audio", inputs.audio ? "On" : "Off")
+                        setting("Camera", (inputs.cameraMotion ?? "none").replacingOccurrences(of: "_", with: " ").capitalized)
+                    }
                     if let seconds = request.extendSeconds {
                         setting("Operation", "Extend video by \(seconds) s")
                     } else {

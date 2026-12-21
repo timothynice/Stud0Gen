@@ -75,7 +75,10 @@ func run() throws -> Int32 {
     if command == "help" || command == "--help" || command == "-h" { print(help); return 0 }
     if command == "models" {
         guard args.isEmpty else { throw H3Error.invalid("Unexpected arguments.") }
-        try emit(ModelCatalog.all.filter { $0.backend != .ltxDesktop || LTXInstallation.isReady }); return 0
+        let models = ModelCatalog.all.filter { $0.backend != .ltxDesktop || LTXInstallation.isReady }
+        var objects = try JSONSerialization.jsonObject(with: ControlStore.encoder.encode(models)) as! [[String: Any]]
+        for index in objects.indices { objects[index]["supportsVideoInputs"] = models[index].supportsVideoInputs }
+        print(String(data: try JSONSerialization.data(withJSONObject: objects, options: [.prettyPrinted, .sortedKeys]), encoding: .utf8)!); return 0
     }
     if command == "schema" {
         guard args.isEmpty else { throw H3Error.invalid("Unexpected arguments.") }
@@ -88,6 +91,7 @@ func run() throws -> Int32 {
                 "width": ["type": "integer", "minimum": 128, "maximum": 2048, "multipleOf": 32, "description": "H3 multiples of 32; other engines require multiples of 64."],
                 "height": ["type": "integer", "minimum": 128, "maximum": 2048, "multipleOf": 32, "description": "H3 multiples of 32; other engines require multiples of 64."],
                 "frames": ["type": "integer", "description": "Defaults per model. LTX 2.3: 8n+1; Wan: 4n+1, 9–257. LTX 2.5 uses its duration presets. H3: 22, 56, or 124."],
+                "videoInputs": ["type": "object", "description": "LTX 2.5: endImage path, keyframes [{imagePath, frameIndex, strength}], audio boolean. Up to ten keyframes instead of start/end images."],
                 "inputVideo": ["type": "string", "description": "Absolute source MP4 or MOV path for LTX 2.5 extension."],
                 "extendSeconds": ["type": "integer", "enum": [4, 6, 8, 10, 12]],
                 "steps": ["type": "integer", "minimum": 1, "maximum": 100],

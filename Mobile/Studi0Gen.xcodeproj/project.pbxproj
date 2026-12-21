@@ -20,6 +20,7 @@
 		6170076E4335A1968BF82B07 /* Poppins-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 6A1B613B9B16BF68AFE2278F /* Poppins-Regular.ttf */; };
 		6534BE968F300581915AC50C /* WorkspaceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87034769CAA8FF32AE7405D9 /* WorkspaceModels.swift */; };
 		6D649F3ED166055324476BD0 /* GenerationPresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = F613AF3A85852139D7D8C911 /* GenerationPresets.swift */; };
+		8E75DF34FA0FA22AC1953851 /* VideoInputsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99A8DFFA4EA21C2DC4F82DF6 /* VideoInputsView.swift */; };
 		924D72158556EE1F4797045F /* StudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F415DC6A54AB9E684A9AFA5 /* StudioView.swift */; };
 		A46A384A4BFE0BB8D0E19B13 /* WorkspaceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6856FEBEBEAE3C151344B1CA /* WorkspaceStore.swift */; };
 		B0309C36A545AFC5833F4633 /* OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 20AFD064AF7CBD2532377B9F /* OFL.txt */; };
@@ -64,6 +65,7 @@
 		8615EDE9B8DA1273ADF8C3AE /* Studi0GenUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = Studi0GenUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		87034769CAA8FF32AE7405D9 /* WorkspaceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceModels.swift; sourceTree = "<group>"; };
 		98C1713DEB195E343BE53A50 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		99A8DFFA4EA21C2DC4F82DF6 /* VideoInputsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoInputsView.swift; sourceTree = "<group>"; };
 		BCF31D7369D5CD0B4B16B324 /* Reach */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Reach; path = ../../Reach; sourceTree = SOURCE_ROOT; };
 		C61F1077E58171AD8E7B67A0 /* WorkspaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceTests.swift; sourceTree = "<group>"; };
 		CD2F12B2E4FBC5C7EE9285C7 /* Studi0Gen.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Studi0Gen.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -156,6 +158,7 @@
 				2F873A27A260B551E51F4D5A /* QueueView.swift */,
 				10EF0625D91A430ADEF9F9C1 /* Studi0GenApp.swift */,
 				1F415DC6A54AB9E684A9AFA5 /* StudioView.swift */,
+				99A8DFFA4EA21C2DC4F82DF6 /* VideoInputsView.swift */,
 				87034769CAA8FF32AE7405D9 /* WorkspaceModels.swift */,
 				6856FEBEBEAE3C151344B1CA /* WorkspaceStore.swift */,
 			);
@@ -323,6 +326,7 @@
 				F90B3F15089BA87CCEFF0C9F /* QueueView.swift in Sources */,
 				CCB2FC7F702C08DFB6C63F04 /* Studi0GenApp.swift in Sources */,
 				924D72158556EE1F4797045F /* StudioView.swift in Sources */,
+				8E75DF34FA0FA22AC1953851 /* VideoInputsView.swift in Sources */,
 				6534BE968F300581915AC50C /* WorkspaceModels.swift in Sources */,
 				A46A384A4BFE0BB8D0E19B13 /* WorkspaceStore.swift in Sources */,
 			);

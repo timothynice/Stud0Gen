@@ -46,7 +46,9 @@ def main():
             result = handler.video_generation.generate(GenerateVideoRequest(
                 prompt=request["prompt"], model="fast", duration=request["seconds"],
                 resolution=request["resolution"], aspectRatio=request["aspect"],
-                fps=24, audio=True, seed=request["seed"], imagePath=request.get("inputImage")))
+                fps=24, audio=request.get("audio", True), seed=request["seed"], imagePath=request.get("inputImage"),
+                lastImagePath=request.get("lastImagePath"), keyframes=request.get("keyframes", []),
+                cameraMotion=request.get("cameraMotion", "none"), negativePrompt=request.get("negativePrompt", "")))
         path = getattr(result, "video_path", None)
         if result.status != "complete" or not path:
             raise RuntimeError("LTX did not finish writing a video.")

@@ -19,7 +19,7 @@ enum Studi0Theme {
         return .custom("Poppins-\(face)", size: size)
     }
     static func registerFonts() {
-        guard let folder = Bundle.main.resourceURL?.appendingPathComponent("Fonts"), let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
+        guard let folder = (ProcessInfo.processInfo.environment["STUD0GEN_RESOURCES"].map { URL(fileURLWithPath: $0) } ?? Bundle.main.resourceURL)?.appendingPathComponent("Fonts"), let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
         for file in files where file.pathExtension == "ttf" { CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil) }
     }
 }
