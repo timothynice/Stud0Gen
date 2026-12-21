@@ -4,6 +4,9 @@ import Foundation
 public extension GenerationModel {
     /// Describes the input exposed by our current bridge, not every upstream workflow.
     var inputImageLabel: String { isVideo ? "Start image" : "Reference image" }
+    /// FLUX.3 conditions on the reference while sampling from noise. A partial
+    /// img2img schedule can simply reconstruct the input instead of applying edits.
+    var inputImageStrength: Double { recipeID == "flux3-klein" ? 1 : 0.75 }
     var imageInputGuidance: String {
         guard supportsInputImage else { return "Text input only in Stud0Gen; no image inputs." }
         if backend == .ltxDesktop { return "One start image with an optional end image, or up to ten timed keyframes. Separate subject/style references are not supported by this Fast workflow." }
@@ -43,7 +46,7 @@ public extension GenerationModel {
     }
     var limitations: String {
         if backend == .ltxDesktop { return "540p and 720p portrait or landscape presets at 24 fps. Fixed Fast sampling. \(imageInputGuidance) Extend keeps the source video settings." }
-        let input = imageInputGuidance + (supportsInputImage ? " The image uses fixed 0.75 strength and center crop." : "")
+        let input = imageInputGuidance + (supportsInputImage ? " The image uses fixed \(inputImageStrength) strength and center crop." : "")
         if backend == .h3 { return "\(input) 24 fps; 22, 56 or 124 frames; dimensions in multiples of 32. Negative prompts unavailable."
         }
         let temporal = isVideo ? " \(fps) fps; \(id.hasPrefix("ltx") ? "8n+1" : "4n+1") frames, 9–257." : " PNG images; no duration or audio controls."

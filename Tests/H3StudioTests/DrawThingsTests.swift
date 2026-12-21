@@ -4,6 +4,14 @@ import H3Core
 @testable import Stud0GenApp
 
 final class DrawThingsTests: XCTestCase {
+    func testFlux3ReferenceRecipeUsesFullSamplingStrength() throws {
+        let flux = try XCTUnwrap(ModelCatalog.model(id: "flux3-klein"))
+        XCTAssertEqual(flux.inputImageStrength, 1)
+        XCTAssertTrue(flux.limitations.contains("1.0 strength"))
+        let args = DrawThingsRunner.arguments(modelFile: flux.filename, models: URL(fileURLWithPath: "/tmp"), output: URL(fileURLWithPath: "/tmp/out.png"), prompt: "Turn the teapot blue", width: 1024, height: 1024, seed: 214, steps: flux.defaultSteps, guidance: flux.defaultGuidance, inputImage: "/tmp/reference.png", strength: flux.inputImageStrength)
+        XCTAssertEqual(args[try XCTUnwrap(args.firstIndex(of: "--strength")) + 1], "1.0")
+        XCTAssertEqual(args[try XCTUnwrap(args.firstIndex(of: "--steps")) + 1], "16")
+    }
     func testArgumentsKeepUntrustedTextAndPathsLiteralAndForceLocalExecution() throws {
         let prompt = "A teapot; $(touch /tmp/never-run) 'quoted'\nwith text"
         let reference = "/tmp/reference image; $(never).png"

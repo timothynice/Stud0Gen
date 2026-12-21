@@ -30,7 +30,7 @@ enum DrawThingsRunner {
         let directory = try prepareModels(models: models, jobFolder: output.deletingLastPathComponent(), importedSpecification: job.model.imported?.engineSpecification, metadataRoot: metadata, requiredFiles: job.model.requiredFiles)
         let task = Process()
         task.executableURL = binary
-        task.arguments = arguments(modelFile: filename, models: directory, output: output, prompt: job.prompt, negativePrompt: job.negativePrompt, width: job.width, height: job.height, seed: job.seed, steps: job.steps, guidance: job.guidance, frames: job.mediaKind == .video ? job.frames : nil, inputImage: job.inputImage)
+        task.arguments = arguments(modelFile: filename, models: directory, output: output, prompt: job.prompt, negativePrompt: job.negativePrompt, width: job.width, height: job.height, seed: job.seed, steps: job.steps, guidance: job.guidance, frames: job.mediaKind == .video ? job.frames : nil, inputImage: job.inputImage, strength: job.model.inputImageStrength)
         task.currentDirectoryURL = output.deletingLastPathComponent()
         var environment = ProcessInfo.processInfo.environment
         // Explicit flags prohibit remote/cloud execution; avoid inheriting auth or loader overrides.

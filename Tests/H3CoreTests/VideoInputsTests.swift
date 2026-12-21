@@ -29,4 +29,32 @@ final class VideoInputsTests: XCTestCase {
         request.modelID = "sdxl"
         XCTAssertThrowsError(try request.generation())
     }
+    func testAdvertisedKeyframeLimitsAndInvalidInputs() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let image = root.appendingPathComponent("anchor.png")
+        try Data([1]).write(to: image)
+        let ten = VideoInputs(keyframes: (0..<10).map {
+            VideoKeyframe(imagePath: image.path, frameIndex: $0 * 4, strength: Double($0) / 9)
+        })
+        XCTAssertNoThrow(try ten.validate(startImage: "", frames: 49, extending: false))
+        var invalid = ten
+        invalid.keyframes.append(.init(imagePath: image.path, frameIndex: 48))
+        XCTAssertThrowsError(try invalid.validate(startImage: "", frames: 49, extending: false))
+        for strength in [-0.1, 1.1, Double.nan, Double.infinity] {
+            invalid = ten
+            invalid.keyframes[0].strength = strength
+            XCTAssertThrowsError(try invalid.validate(startImage: "", frames: 49, extending: false))
+        }
+        invalid = ten
+        invalid.endImage = image.path
+        XCTAssertThrowsError(try invalid.validate(startImage: image.path, frames: 49, extending: false))
+        invalid = ten
+        invalid.cameraMotion = "unsupported"
+        XCTAssertThrowsError(try invalid.validate(startImage: "", frames: 49, extending: false))
+        invalid = ten
+        invalid.keyframes[0].imagePath = root.path
+        XCTAssertThrowsError(try invalid.validate(startImage: "", frames: 49, extending: false))
+    }
 }
