@@ -249,9 +249,10 @@ import H3Core
             else if line.contains("Processing") { stage = "Encoding and loading model · " + line.trimmingCharacters(in: .whitespacesAndNewlines) }
             else if line.contains("Finishing") { stage = "Saving generated media" }
             if line.hasPrefix("loading ") { stage = "Loading " + line.dropFirst(8) }
-            if let stage, let i = items.firstIndex(where: { $0.id == activeID }) {
-                samplingProgress = RuntimeProgress.sampling(line)
-                items[i].detail = samplingProgress?.label ?? stage
+            let sampling = RuntimeProgress.sampling(line)
+            if let detail = sampling?.label ?? stage, let i = items.firstIndex(where: { $0.id == activeID }) {
+                samplingProgress = sampling
+                items[i].detail = detail
             }
         }
     }

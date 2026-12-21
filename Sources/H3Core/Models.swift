@@ -149,18 +149,27 @@ public struct RuntimeProgress {
 
     /// Only step counters from known inference messages; dimensions and timings aren't progress.
     public static func sampling(_ line: String) -> Sampling? {
-        let pattern = #"(?i)^\s*(?:DiT\s+|Sampling\.{0,3}\s*|step\s*[=:]?\s*)(\d+)\s*/\s*(\d+)\b"#
-        guard let expression = try? NSRegularExpression(pattern: pattern),
-              let match = expression.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
-              let completedRange = Range(match.range(at: 1), in: line),
-              let totalRange = Range(match.range(at: 2), in: line),
-              let completed = Int(line[completedRange]), let total = Int(line[totalRange]),
-              total > 0, completed >= 0, completed <= total else { return nil }
-        return Sampling(completed: completed, total: total)
+        let patterns = [
+            #"(?i)^\s*(?:DiT\s+|Sampling\.{0,3}\s*|step\s*[=:]?\s*)(\d+)\s*/\s*(\d+)\b"#,
+            #"^\s*(?:100|[0-9]{1,2})%\|[^|\n]*\|\s*(\d+)\s*/\s*(\d+)\s*\["#
+        ]
+        for pattern in patterns {
+            guard let expression = try? NSRegularExpression(pattern: pattern),
+                  let match = expression.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+                  let completedRange = Range(match.range(at: 1), in: line),
+                  let totalRange = Range(match.range(at: 2), in: line),
+                  let completed = Int(line[completedRange]), let total = Int(line[totalRange]),
+                  total > 0, completed >= 0, completed <= total else { continue }
+            return Sampling(completed: completed, total: total)
+        }
+        return nil
     }
 
     public static func stage(_ line: String) -> String? {
         let lower = line.lowercased()
+        if lower.contains("running denoising loop") { return "Sampling video & audio" }
+        if lower.contains("building transformer") { return "Loading video model" }
+        if lower.contains("prompt encoding complete") { return "Preparing video" }
         if lower.contains("text encoder") || lower.contains("text_encoder") { return "Encoding prompt" }
         if lower.contains("dit load") || lower.contains("transformer load") || lower.contains("loading dit") { return "Loading video model" }
         if lower.contains("step ") || lower.contains("step=") { return line.trimmingCharacters(in: .whitespacesAndNewlines) }

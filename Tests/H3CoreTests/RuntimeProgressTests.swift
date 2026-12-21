@@ -16,4 +16,15 @@ final class RuntimeProgressTests: XCTestCase {
             XCTAssertNil(RuntimeProgress.sampling(line), line)
         }
     }
+
+    func testLTXDenoisingProgressAndStages() {
+        let line = " 12%|█▎        | 1/8 [01:45<12:16, 105.15s/it]"
+        XCTAssertEqual(RuntimeProgress.sampling(line)?.fraction, 0.125)
+        XCTAssertEqual(RuntimeProgress.sampling("100%|████| 4/4 [00:10<00:00]")?.fraction, 1)
+        XCTAssertNil(RuntimeProgress.sampling("12%|██| 9/8 [00:01]"))
+        XCTAssertNil(RuntimeProgress.sampling("frame 1/8 [00:01]"))
+        XCTAssertEqual(RuntimeProgress.stage("INFO: Running denoising loop (8 steps)"), "Sampling video & audio")
+        XCTAssertEqual(RuntimeProgress.stage("INFO: Building transformer (streaming)"), "Loading video model")
+        XCTAssertEqual(RuntimeProgress.stage("INFO: Prompt encoding complete"), "Preparing video")
+    }
 }
