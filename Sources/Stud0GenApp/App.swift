@@ -355,7 +355,7 @@ struct ContentView: View {
                             }
                         }
                         Text("\(studio.frames) frames").font(.caption).foregroundStyle(.secondary)
-                        Text("\(studio.model.fps) fps · \(studio.modelID == "wan22-ti2v" ? "Silent video" : "Generated audio")").font(.caption).foregroundStyle(.secondary)
+                        Text("\(studio.model.fps) fps · \(studio.modelID == "wan22-ti2v" || (studio.model.backend == .ltxDesktop && !studio.videoInputs.audio) ? "Silent video" : "Generated audio")").font(.caption).foregroundStyle(.secondary)
                     }
                     if studio.model.backend == .h3 {
                         Picker("Quality", selection: $studio.mode) {
