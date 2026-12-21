@@ -10,21 +10,30 @@ struct VideoInputsView: View {
     @State private var keyframePhoto: PhotosPickerItem?
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Picker("Camera motion", selection: Binding(get: { store.draft.cameraMotion ?? "none" }, set: { store.draft.cameraMotion = $0 })) {
-                ForEach(["none", "dolly_in", "dolly_out", "dolly_left", "dolly_right", "jib_up", "jib_down", "static", "focus_shift"], id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ").capitalized).tag($0) }
+            HStack {
+                Text("Camera motion")
+                Spacer()
+                Picker("Camera motion", selection: Binding(get: { store.draft.cameraMotion ?? "none" }, set: { store.draft.cameraMotion = $0 })) {
+                    ForEach(["none", "dolly_in", "dolly_out", "dolly_left", "dolly_right", "jib_up", "jib_down", "static", "focus_shift"], id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ").capitalized).tag($0) }
+                }
+                .labelsHidden()
+                .accessibilityIdentifier("video-camera-motion")
             }
-            .accessibilityIdentifier("video-camera-motion")
             Toggle("Generate audio", isOn: Binding(get: { store.draft.generateAudio ?? true }, set: { store.draft.generateAudio = $0 }))
             if (store.draft.videoFrames ?? []).isEmpty {
                 Button(store.draft.endImageID == nil ? "Choose end image…" : "Replace end image…") { endImage = true; importing = true }.disabled(store.reference == nil)
                 PhotosPicker("End image from Photos", selection: $endPhoto, matching: .images).disabled(store.reference == nil)
-                if store.draft.endImageID != nil { Button("Remove end image") { store.draft.endImageID = nil } }
+                if let id = store.draft.endImageID {
+                    if let image = UIImage(contentsOfFile: store.videoImageURL(id).path) { Image(uiImage: image).resizable().scaledToFit().frame(height: 80).accessibilityLabel("End image") }
+                    Button("Remove end image") { store.draft.endImageID = nil }
+                }
             }
             ForEach(store.draft.videoFrames ?? []) { frame in
                 if let index = store.draft.videoFrames?.firstIndex(where: { $0.id == frame.id }) {
                     VStack {
                         if let image = UIImage(contentsOfFile: store.videoImageURL(frame.id).path) { Image(uiImage: image).resizable().scaledToFit().frame(height: 60) }
                         Stepper("Frame \(frame.frameIndex)", value: Binding(get: { store.draft.videoFrames?[index].frameIndex ?? 0 }, set: { store.draft.videoFrames?[index].frameIndex = $0 }), in: 0...max(0, store.draft.frames - 1))
+                        Text("Strength \(frame.strength, format: .percent.precision(.fractionLength(0)))").font(.caption)
                         Slider(value: Binding(get: { store.draft.videoFrames?[index].strength ?? 1 }, set: { store.draft.videoFrames?[index].strength = $0 }), in: 0...1).accessibilityLabel("Keyframe strength")
                         Button("Remove keyframe") { store.draft.videoFrames?.removeAll { $0.id == frame.id } }
                     }
